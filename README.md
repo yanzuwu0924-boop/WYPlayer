@@ -29,7 +29,7 @@ SDR 播放支持常见的 8-bit NV12 和 10-bit P010 输入。设置窗口的“
 工程内的 `third_party/qwindowkit` 随附 Qt 6.9.0 / MSVC 2022 x64 的 Debug 和 Release 动态库、头文件、qmake 配置及 Apache-2.0 许可证。qmake 会按配置链接 Core 和 Widgets，并把对应 DLL 和许可证复制到播放器旁。更换 Qt 版本或编译器时，应使用匹配的套件重新编译该依赖。当前采用上游 1.5.1.0，构建时启用 Widgets、关闭 Quick，并设置 `QWINDOWKIT_ENABLE_WINDOWS_SYSTEM_BORDERS=OFF`。[QWindowKit 对应源码](https://github.com/stdware/qwindowkit/tree/a5728ca73d3b0d25a622e6f96130a8ec9ac3a875)
 
 1. 使用 Qt 6.9.0、Visual Studio 2022 x64、FFmpeg 7.1.5 和 CUDA Toolkit 12.6。
-2. 将开发包的 `include`、`lib`、`bin` 解压到项目的 `third_party/ffmpeg-7.1/`，也可用 `FFMPEG_DIR` 指定其他安装位置。本项目使用 BtbN 的 Windows x64 LGPL shared 构建，压缩包 SHA-256 为 `0f376f96fb38554ccefb1b2ae9c7c6a7b351f0e60a372b38262c320e8392c5d0`。[下载对应开发包](https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-07-31-14-10/ffmpeg-n7.1.5-12-g1fdbca85aa-win64-lgpl-shared-7.1.zip)
+2. 仓库随附 `third_party/ffmpeg-7.1/` 开发包，包含头文件、链接库、运行时和许可证，也可用 `FFMPEG_DIR` 指定其他安装位置。本项目使用 BtbN 的 Windows x64 LGPL shared 构建，原始压缩包 SHA-256 为 `0f376f96fb38554ccefb1b2ae9c7c6a7b351f0e60a372b38262c320e8392c5d0`。[对应上游开发包](https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-07-31-14-10/ffmpeg-n7.1.5-12-g1fdbca85aa-win64-lgpl-shared-7.1.zip)
 3. `CUDA_PATH` 指向 CUDA Toolkit 安装目录。`SDL_DIR` 指向 SDL2 MSVC 开发包，默认为 `C:/codeRes/sdl`。在 Qt Creator 打开 `WYPlayer.pro`，选择 MSVC 64 位套件。升级已有构建目录时重新运行 qmake 并重新构建项目。构建后会自动将 FFmpeg 和 SDL2 的 DLL 复制到播放器旁。
 4. 单独部署时，在配置好 Qt 的开发者命令行中对可执行文件运行 `windeployqt --release WYPlayer.exe`，并携带对应版本的 FFmpeg DLL。目标设备需要相应的显卡驱动，CUDA 模式要求当前 OpenGL 窗口使用支持 CUDA 互操作的 NVIDIA GPU。
 
@@ -38,4 +38,3 @@ SDR 播放支持常见的 8-bit NV12 和 10-bit P010 输入。设置窗口的“
 - `player/main.cpp` 启动应用，`player/playerWindow.cpp` 管理主窗口和播放会话。`player/videoScreen.cpp` 负责原生视频区域，`player/timelineSlider.cpp` 处理进度条交互。
 - `player/playback.cpp` 在工作线程中打开媒体、选择硬件帧格式、解码、按时间戳呈现并在文件末尾排空解码器。
 - `player/direct3d.cpp` 和 `player/cudaGlRenderer.cpp` 管理每次播放所需的 GPU 资源。
-- `qt_d3d11`、`qt_dxva2`、`qt_cuda_freeglut` 保留了最初的三个独立实验工程。

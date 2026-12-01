@@ -1,14 +1,1 @@
-qt_dxva2/build/
-qt_d3d11/build/
-qt_cuda_freeglut/build/
 /build/
-/build-*/
-/third_party/ffmpeg-7.1/
-/WYPlayer.pro.user*
-*.pro.user*
-*.obj
-*.pdb
-*.ilk
-*.log
-/.vs/
-/.qtc_clangd/
