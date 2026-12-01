@@ -48,25 +48,28 @@ void playerWindow::positionFullscreenPanel() {
 void playerWindow::revealFullscreenControls() {
     mScreen->hidePointer(false);
     positionFullscreenPanel();
-    if (!mPanel->isVisible()) {
-        mPanel->show();
-        mPanel->raise();
-    }
+    if (!mPanel->isVisible()) mPanel->show();
+    mPanel->raise();
+    // A native video child can be restacked independently of Qt's widget order.
+    const HWND panel = reinterpret_cast<HWND>(mPanel->winId());
+    if (GetWindow(panel, GW_HWNDPREV))
+        SetWindowPos(panel, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     mPointerIdle.restart();
 }
 
-bool playerWindow::playbackWindowInFront() const {
-    // Keyboard focus can belong to the embedded D3D/OpenGL window.
-    // GA_ROOT includes native children but excludes the owned settings dialog.
-    return GetAncestor(GetForegroundWindow(), GA_ROOT) == reinterpret_cast<HWND>(winId());
+bool playerWindow::pointerOverPlayback() const {
+    POINT point;
+    if (!GetCursorPos(&point)) return false;
+    const HWND hit = WindowFromPoint(point);
+    const HWND player = reinterpret_cast<HWND>(winId());
+    return hit == player || IsChild(player, hit);
 }
 
 void playerWindow::updateFullscreenControls() {
     const QPoint pointer = QCursor::pos();
-    const bool active = playbackWindowInFront();
-    const bool inside = active && frameGeometry().contains(pointer);
-    const bool dragging = active && (mTimeline->isSliderDown() || mVolume->isSliderDown());
-    const bool menuOpen = mSpeed->menu()->isVisible();
+    const bool inside = pointerOverPlayback();
+    const bool dragging = mTimeline->isSliderDown() || mVolume->isSliderDown();
+    const bool menuOpen = mSpeed->menu()->isVisible() || mAspectMode->menu()->isVisible();
     if (dragging || menuOpen || (inside && (!mPointerInside || pointer != mLastPointer))) {
         revealFullscreenControls();
     } else if (!inside || mPointerIdle.elapsed() >= 1000) {
@@ -171,7 +174,7 @@ void playerWindow::toggleFullscreen() {
 }
 
 bool playerWindow::eventFilter(QObject *obj, QEvent *event) {
-    if (event->type() == QEvent::MouseMove && mCursorTimer.isActive() && playbackWindowInFront()) {
+    if (event->type() == QEvent::MouseMove && mCursorTimer.isActive()) {
         const QPoint point = static_cast<QMouseEvent *>(event)->globalPosition().toPoint();
         if (!mPointerInside || point != mLastPointer) {
             mPointerInside = true;
@@ -351,6 +354,7 @@ playerWindow::playerWindow()
       mPause(new QPushButton(tr("暂停"))),
       mFullscreen(new QPushButton(tr("全屏"))),
       mFullscreenSettings(new QPushButton(tr("设置"))),
+      mAspectMode(new QPushButton(tr("保持宽高比"))),
       mVolume(new QSlider(Qt::Horizontal)),
       mPanel(new QWidget),
       mTransport(new QWidget),
@@ -402,6 +406,24 @@ playerWindow::playerWindow()
     progress->addWidget(mSpeed);
     progress->addWidget(new QLabel(tr("音量")));progress->addWidget(mVolume);
     progress->addWidget(mStop);
+    mAspectMode->setToolTip(tr("保持视频原始比例，或拉伸画面以铺满播放区域"));
+    mAspectMode->setAccessibleName(tr("画面比例"));
+    auto *aspectMenu = new QMenu(mAspectMode);
+    auto *aspectChoices = new QActionGroup(aspectMenu);
+    auto *keepAspect = aspectMenu->addAction(tr("保持宽高比"));
+    auto *fillScreen = aspectMenu->addAction(tr("铺满屏幕"));
+    for (auto *action : {keepAspect, fillScreen}) {
+        aspectChoices->addAction(action);
+        action->setCheckable(true);
+    }
+    keepAspect->setChecked(true);
+    connect(aspectChoices, &QActionGroup::triggered, this, [this, fillScreen](QAction *action) {
+        mScreen->setFillVideoArea(action == fillScreen);
+        mAspectMode->setText(action->text());
+        if (isFullScreen()) revealFullscreenControls();
+    });
+    mAspectMode->setMenu(aspectMenu);
+    progress->addWidget(mAspectMode);
     progress->addWidget(mFullscreenSettings);
     mFullscreenSettings->hide();
     connect(mFullscreenSettings, &QPushButton::clicked, this, &playerWindow::openSettings);

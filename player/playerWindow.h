@@ -50,8 +50,8 @@ private:
     void positionFullscreenPanel();
     /// 显示全屏控制栏和鼠标，并重新开始计算静止时间。
     void revealFullscreenControls();
-    /// 判断前台窗口是否为主窗口或其原生子窗口。
-    bool playbackWindowInFront() const;
+    /// 判断指针下的原生窗口是否属于播放画面或控制栏。
+    bool pointerOverPlayback() const;
     /// 根据指针位置、静止时间和正在进行的操作更新控制栏。
     void updateFullscreenControls();
     /// 从允许复制的拖放事件中提取单个本地文件路径。
@@ -94,6 +94,7 @@ private:
     QPushButton *mPause;
     QPushButton *mFullscreen;
     QPushButton *mFullscreenSettings;
+    QPushButton *mAspectMode;
     QSlider *mVolume;
     QWidget *mPanel;
     QWidget *mTransport;

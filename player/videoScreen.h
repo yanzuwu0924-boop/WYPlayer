@@ -16,6 +16,8 @@ public:
     void setAspect(double value);
     /// 切换全屏视频布局，使屏幕大小的 OpenGL 表面可以与控制栏合成。
     void setFullscreenVideo(bool fullscreen);
+    /// 设置是否拉伸画面以铺满当前播放区域，关闭时保持视频显示比例。
+    void setFillVideoArea(bool enabled);
     /// 同步设置容器与原生视频窗口的鼠标可见性。
     void hidePointer(bool hidden);
     /// 销毁当前视频容器及其原生渲染窗口。
@@ -32,4 +34,5 @@ private:
     QPointer<QWindow> mSurface;
     double mAspect = 16.0 / 9.0;
     bool mFullscreen = false;
+    bool mFillVideoArea = false;
 };

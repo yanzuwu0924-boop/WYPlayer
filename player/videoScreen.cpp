@@ -4,14 +4,17 @@
 
 void videoScreen::fit() {
     if (!mContainer) return;
-    int w = width(), h = qRound(w / mAspect);
-    if (h > height()) { h = height(); w = qRound(h * mAspect); }
+    int w = width(), h = height();
+    if (!mFillVideoArea) {
+        h = qRound(w / mAspect);
+        if (h > height()) { h = height(); w = qRound(h * mAspect); }
+    }
     // A monitor-sized WGL drawable can bypass desktop composition on Windows.
     // Leave a fixed gutter only when the GL picture would fill the entire screen.
     if (mFullscreen && mSurface && mSurface->surfaceType() == QSurface::OpenGLSurface &&
         w == width() && h == height() && h > 1) {
         --h;
-        w = qBound(1, qRound(h * mAspect), w);
+        if (!mFillVideoArea) w = qBound(1, qRound(h * mAspect), w);
     }
     mContainer->setGeometry((width() - w) / 2, (height() - h) / 2, w, h);
 }
@@ -52,6 +55,11 @@ void videoScreen::setAspect(double value) {
 
 void videoScreen::setFullscreenVideo(bool fullscreen) {
     mFullscreen = fullscreen;
+    fit();
+}
+
+void videoScreen::setFillVideoArea(bool enabled) {
+    mFillVideoArea = enabled;
     fit();
 }
 
