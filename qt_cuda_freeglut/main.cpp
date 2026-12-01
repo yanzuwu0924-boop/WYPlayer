@@ -201,7 +201,7 @@ int main(int argc, char* argv[])
 #ifdef HDR
     std::string input_file("E:/视频/测试视频/4k/4k-hdr.mkv");
 #else
-    std::string input_file("C:/Users/WuYue/Desktop/yx.mp4");
+    std::string input_file("C:/Users/WuYue/Videos/test.mp4");
 #endif
 
     AVFormatContext* input_ctx   = nullptr;
