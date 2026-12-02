@@ -8,7 +8,7 @@ extern "C" {
 }
 
 /// 播放器支持的硬件解码后端，每个后端使用与其兼容的渲染路径。
-enum class decoderBackend { d3d11, dxva2, cuda };
+enum class decoderBackend { d3d11, dxva2, cuda, d3d12 };
 
 /// 播放线程使用的硬件帧渲染接口，每次播放独立创建。
 class videoRenderer {

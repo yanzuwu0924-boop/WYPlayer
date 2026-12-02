@@ -15,11 +15,12 @@ SDL_DIR = $$(SDL_DIR)
 isEmpty(SDL_DIR): SDL_DIR = C:/codeRes/sdl
 INCLUDEPATH += "$$FFMPEG_DIR/include" "$$CUDA_DIR/include" "$$SDL_DIR/include"
 LIBS += -L"$$FFMPEG_DIR/lib" -lavformat -lavcodec -lavutil -lswresample -L"$$SDL_DIR/lib/x64" -lSDL2 \
-        -L"$$CUDA_DIR/lib/x64" -lcuda -ldelayimp -ld3d11 -ld3d9 -ldxva2 -ldxgi -lopengl32 -luser32
+        -L"$$CUDA_DIR/lib/x64" -lcuda -ldelayimp -ld3d11 -ld3d12 -ld3dcompiler -ld3d9 -ldxva2 -ldxgi -lopengl32 -luser32
 LIBS += -lavfilter
 QMAKE_LFLAGS += /DELAYLOAD:nvcuda.dll
 SOURCES += player/audio.cpp \
            player/cudaGlRenderer.cpp \
+           player/d3d12Renderer.cpp \
            player/direct3d.cpp \
            player/fileinput.cpp \
            player/homeBanner.cpp \
@@ -33,6 +34,7 @@ SOURCES += player/audio.cpp \
            player/videoScreen.cpp
 HEADERS += player/audio.h \
            player/cudaGlRenderer.h \
+           player/d3d12Renderer.h \
            player/direct3d.h \
            player/fileinput.h \
            player/homeBanner.h \

@@ -2,6 +2,7 @@
 #include <d3d9.h>
 #include <initguid.h>
 #include "direct3d.h"
+#include "d3d12Renderer.h"
 extern "C" {
 #include <libavutil/hwcontext_d3d11va.h>
 }
@@ -181,5 +182,6 @@ void d3d11Renderer::present(const AVFrame &f) {
 
 std::unique_ptr<videoRenderer> directRenderer(decoderBackend backend, HWND window) {
     if (backend == decoderBackend::dxva2) return std::make_unique<dxvaRenderer>(window);
+    if (backend == decoderBackend::d3d12) return std::make_unique<d3d12Renderer>(window);
     return std::make_unique<d3d11Renderer>(window);
 }

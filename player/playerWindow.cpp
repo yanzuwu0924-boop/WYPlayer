@@ -483,7 +483,8 @@ playerWindow::playerWindow()
     mDecoder->addItem("D3D11VA", int(decoderBackend::d3d11));
     mDecoder->addItem("DXVA2", int(decoderBackend::dxva2));
     mDecoder->addItem("CUDA", int(decoderBackend::cuda));
-    mRenderer->addItems({"Direct3D 11", "Direct3D 9", "OpenGL"});
+    mDecoder->addItem("D3D12VA", int(decoderBackend::d3d12));
+    mRenderer->addItems({"Direct3D 11", "Direct3D 9", "OpenGL", "Direct3D 12"});
     connect(mDecoder, qOverload<int>(&QComboBox::currentIndexChanged), mRenderer, &QComboBox::setCurrentIndex);
     connect(mRenderer, qOverload<int>(&QComboBox::currentIndexChanged), mDecoder, &QComboBox::setCurrentIndex);
     auto browseFiles = [this] {

@@ -3,9 +3,11 @@
 #include "mediaResources.h"
 #include <chrono>
 #include <tuple>
+#include <d3d12.h>
 extern "C" {
 #include <libavformat/avformat.h>
 #include <libavutil/pixdesc.h>
+#include <libavutil/hwcontext_d3d12va.h>
 }
 
 namespace {
@@ -18,9 +20,28 @@ void check(int ret, const char *action) {
 
 AVPixelFormat selectFormat(AVCodecContext *codec, const AVPixelFormat *choices) {
     auto wanted = *static_cast<AVPixelFormat *>(codec->opaque);
-    for (; *choices != AV_PIX_FMT_NONE; ++choices)
-        if (*choices == wanted) return wanted;
-    return AV_PIX_FMT_NONE;
+    for (; *choices != AV_PIX_FMT_NONE && *choices != wanted; ++choices) {}
+    if (*choices == AV_PIX_FMT_NONE) return AV_PIX_FMT_NONE;
+    if (wanted == AV_PIX_FMT_D3D12) {
+        AVBufferRef *frames = nullptr;
+        int ret = avcodec_get_hw_frames_parameters(codec, codec->hw_device_ctx, wanted, &frames);
+        if (ret >= 0) {
+            auto *context = reinterpret_cast<AVHWFramesContext *>(frames->data);
+            auto *hw = static_cast<AVD3D12VAFramesContext *>(context->hwctx);
+            // Decode references and the pixel shader may read a surface concurrently.
+            // Retained AVFrames keep the decoder from recycling a surface still in flight.
+            hw->flags = D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
+            ret = av_hwframe_ctx_init(frames);
+        }
+        if (ret < 0) {
+            av_buffer_unref(&frames);
+            av_log(codec, AV_LOG_ERROR, "Cannot create shader-readable D3D12 decode surfaces: %d\n", ret);
+            return AV_PIX_FMT_NONE;
+        }
+        av_buffer_unref(&codec->hw_frames_ctx);
+        codec->hw_frames_ctx = frames;
+    }
+    return wanted;
 }
 
 // Decoders can leave frame tags unspecified even when the track carries them.
@@ -125,7 +146,8 @@ void playbackSession::play() {
     check(index, "找不到视频流");
     AVStream *stream = media.input->streams[index];
     auto type = mBackend == decoderBackend::cuda ? AV_HWDEVICE_TYPE_CUDA :
-                mBackend == decoderBackend::dxva2 ? AV_HWDEVICE_TYPE_DXVA2 : AV_HWDEVICE_TYPE_D3D11VA;
+                mBackend == decoderBackend::dxva2 ? AV_HWDEVICE_TYPE_DXVA2 :
+                mBackend == decoderBackend::d3d12 ? AV_HWDEVICE_TYPE_D3D12VA : AV_HWDEVICE_TYPE_D3D11VA;
     for (int i = 0; const auto *cfg = avcodec_get_hw_config(decoder, i); ++i) {
         if (cfg->device_type == type && (cfg->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)) {
             format = cfg->pix_fmt;
@@ -144,6 +166,7 @@ void playbackSession::play() {
     media.codec->get_format = selectFormat;
     media.codec->pkt_timebase = stream->time_base;
     media.codec->thread_count = 1;
+    if (mBackend == decoderBackend::d3d12) media.codec->extra_hw_frames = 3;
     check(avcodec_open2(media.codec, decoder, nullptr), "打开硬件解码器失败");
     media.packet = av_packet_alloc();
     media.frame = av_frame_alloc();
