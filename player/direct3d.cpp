@@ -71,7 +71,13 @@ dxvaRenderer::dxvaRenderer(HWND window) : mWindow(window) {}
 void dxvaRenderer::present(const AVFrame &f) {
     auto *source = reinterpret_cast<IDirect3DSurface9 *>(f.data[3]);
     if (!source) throw std::runtime_error("缺少 DXVA2 解码表面");
-    if (!mDevice) check(source->GetDevice(&mDevice), "GetDevice");
+    if (!mDevice) {
+        check(source->GetDevice(&mDevice), "GetDevice");
+        D3DDEVICE_CREATION_PARAMETERS parameters{};
+        check(mDevice->GetCreationParameters(&parameters), "D3D9 GetCreationParameters");
+        if (!(parameters.BehaviorFlags & D3DCREATE_MULTITHREADED))
+            throw std::runtime_error("DXVA2 生产消费模型需要多线程 D3D9 设备");
+    }
     if (mSize != QSize(f.width, f.height)) {
         mProcessor.Reset();
         mBack.Reset();

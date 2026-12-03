@@ -272,7 +272,12 @@ void mediaLibrary::applyTheme() {
         QPushButton#lastFile {background:rgba(17,35,46,190);color:white;border:1px solid #8c9ba0;padding:7px 12px;}
         QPushButton#lastFile:hover {background:#274951;}
         QLineEdit:focus,QPushButton:focus {border:1px solid #338f8e;}
-        QComboBox QAbstractItemView {background:%3;color:%1;selection-background-color:%6;selection-color:%1;}
+        QComboBox {padding-right:30px;}
+        QComboBox:hover,QComboBox:focus,QComboBox:on {border-color:#338f8e;}
+        QComboBox::drop-down {subcontrol-origin:padding;subcontrol-position:top right;width:26px;background:transparent;border:0;border-left:1px solid %5;}
+        QComboBox::down-arrow {image:url(:/art/chevron-down);width:12px;height:8px;}
+        QComboBox QAbstractItemView {background:%3;color:%1;border:1px solid #338f8e;padding:4px;outline:0;selection-background-color:%6;selection-color:%1;}
+        QComboBox QAbstractItemView::item {min-height:26px;padding:3px 6px;}
         QMenu {background:%3;color:%1;border:1px solid %5;padding:4px;}
         QMenu::item {padding:6px 20px;}
         QMenu::item:selected {background:%6;}

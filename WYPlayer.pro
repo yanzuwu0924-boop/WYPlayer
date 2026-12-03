@@ -1,4 +1,8 @@
 QT += widgets opengl
+HEADERS += player/debugOverlay.h
+SOURCES += player/debugOverlay.cpp
+HEADERS += player/videoDecoderQueue.h player/audioPipeline.h
+SOURCES += player/videoDecoderQueue.cpp player/audioPipeline.cpp
 CONFIG += c++17 windows
 TARGET = WYPlayer
 !win32-msvc*: error("Use a Windows MSVC x64 Qt kit")

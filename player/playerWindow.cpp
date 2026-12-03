@@ -3,6 +3,7 @@
 #include "library.h"
 #include "timelineSlider.h"
 #include "videoScreen.h"
+#include "debugOverlay.h"
 #include <QtWidgets>
 
 static QString timeText(qint64 ms) {
@@ -38,6 +39,24 @@ void playerWindow::openSettings() {
     mSettingsDialog->show();
     mSettingsDialog->raise();
     mSettingsDialog->activateWindow();
+}
+
+void playerWindow::updateDebugOverlay() {
+    if (!mShowDebug->isChecked() || !mSession || !isVisible() || isMinimized() || !mScreen->isVisible()) {
+        mDebugOverlay->hide();
+        return;
+    }
+    const QString mode = mFullSpeed->isChecked() ? tr("全速") : mSpeed->text();
+    mDebugOverlay->setText(tr("解码：%1\n渲染：%2\n分辨率：%3\n位深与色彩：%4\n实时帧率：%5\n文件读取速度：%6\n播放模式：%7")
+        .arg(mDecoder->currentText(), mRenderer->currentText(), mResolution->text(), mColor->text(),
+             mFps->text(), mReadSpeed->text(), mode));
+    mDebugOverlay->setFixedWidth(qMin(360, qMax(1, mScreen->width() - 32)));
+    mDebugOverlay->adjustSize();
+    mDebugOverlay->move(mScreen->mapToGlobal(QPoint(16, 16)));
+    if (!mDebugOverlay->isVisible()) {
+        mDebugOverlay->show();
+        mDebugOverlay->raise();
+    }
 }
 
 void playerWindow::positionFullscreenPanel() {
@@ -84,6 +103,8 @@ void playerWindow::changeEvent(QEvent *event) {
     QWidget::changeEvent(event);
     if (event->type() == QEvent::WindowStateChange && mPlayerLayout)
         updateResizeMargins();
+    if (event->type() == QEvent::WindowStateChange)
+        QTimer::singleShot(0, this, &playerWindow::updateDebugOverlay);
     if (event->type() == QEvent::ActivationChange && mCursorTimer.isActive())
         updateFullscreenControls();
 }
@@ -142,6 +163,7 @@ void playerWindow::controls(bool active) {
     mPause->setEnabled(active);
     mSpace->setEnabled(active);
     if (!active) mPause->setChecked(false);
+    updateDebugOverlay();
 }
 
 void playerWindow::toggleFullscreen() {
@@ -174,6 +196,9 @@ void playerWindow::toggleFullscreen() {
 }
 
 bool playerWindow::eventFilter(QObject *obj, QEvent *event) {
+    if ((obj == this || obj == mScreen) && (event->type() == QEvent::Move || event->type() == QEvent::Resize ||
+        event->type() == QEvent::Show || event->type() == QEvent::Hide))
+        QTimer::singleShot(0, this, &playerWindow::updateDebugOverlay);
     if (event->type() == QEvent::MouseMove && mCursorTimer.isActive()) {
         const QPoint point = static_cast<QMouseEvent *>(event)->globalPosition().toPoint();
         if (!mPointerInside || point != mLastPointer) {
@@ -242,6 +267,7 @@ void playerWindow::start(const QString &file) {
         mScreen->setAspect(ratio);
         mResolution->setText(tr("%1 × %2").arg(w).arg(h));
         mColor->setText(sourceColor);
+        updateDebugOverlay();
         if (first) {
             mLibrary->played(mCurrentFile);
             first = false;
@@ -283,6 +309,7 @@ void playerWindow::start(const QString &file) {
     mPreviousFrames = mPreviousBytes = 0;
     mFpsClock.start();
     mFpsTimer.start();
+    updateDebugOverlay();
     mSession->start();
 }
 
@@ -315,6 +342,14 @@ void playerWindow::setupSettings() {
     options->addRow(tr("渲染方式"), mRenderer);
     mFullSpeed->setToolTip(tr("全速播放时关闭声音，取消勾选恢复原速和音频。"));
     options->addRow(QString(), mFullSpeed);
+    mShowDebug->setObjectName("showPlaybackDebug");
+    mShowDebug->setToolTip(tr("在视频左上角显示解码、渲染、分辨率、位深色彩、实时帧率和文件读取速度。"));
+    mShowDebug->setChecked(mSettings.value("ui/showPlaybackDebug", false).toBool());
+    connect(mShowDebug, &QCheckBox::toggled, this, [this](bool enabled) {
+        mSettings.setValue("ui/showPlaybackDebug", enabled);
+        updateDebugOverlay();
+    });
+    options->addRow(QString(), mShowDebug);
     layout->addWidget(playback);
 
     auto *stats = new QGroupBox(tr("当前视频"));
@@ -342,6 +377,8 @@ playerWindow::playerWindow()
       mDecoder(new QComboBox),
       mRenderer(new QComboBox),
       mFullSpeed(new QCheckBox(tr("全速播放"))),
+      mShowDebug(new QCheckBox(tr("显示播放调试信息"))),
+      mDebugOverlay(new debugOverlay(this)),
       mSpeed(new QPushButton("1.0x")),
       mFps(new QLabel(tr("— FPS"))),
       mReadSpeed(new QLabel(tr("—"))),
@@ -362,6 +399,7 @@ playerWindow::playerWindow()
       mSettingsDialog(new QDialog(this)) {
     setWindowTitle("WYPlayer");
     setAcceptDrops(true);
+    installEventFilter(this);
     mPath->setAcceptDrops(false);
     mPlayerLayout = new QGridLayout(this);
     updateResizeMargins();
@@ -400,6 +438,7 @@ playerWindow::playerWindow()
             mPlaybackRate = rate;
             mSpeed->setText(text);
             if (mSession) mSession->setPlaybackRate(rate);
+            updateDebugOverlay();
         });
     }
     mSpeed->setMenu(speeds);
@@ -475,10 +514,12 @@ playerWindow::playerWindow()
                                          : tr("%1 kB/s").arg(kbps, 0, 'f', 1));
         mPreviousFrames = frames;
         mPreviousBytes = bytes;
+        updateDebugOverlay();
     });
     connect(mFullSpeed, &QCheckBox::toggled, this, [this](bool enabled) {
         mSpeed->setDisabled(enabled);
         if (mSession) mSession->setFullSpeed(enabled);
+        updateDebugOverlay();
     });
     mDecoder->addItem("D3D11VA", int(decoderBackend::d3d11));
     mDecoder->addItem("DXVA2", int(decoderBackend::dxva2));

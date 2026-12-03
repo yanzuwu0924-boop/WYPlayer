@@ -96,10 +96,12 @@ cudaGlRenderer::cudaGlRenderer(QWindow *window) : mWindow(window) {
 
 cudaGlRenderer::~cudaGlRenderer() {
     if (mCuda && cuCtxPushCurrent(mCuda) == CUDA_SUCCESS) {
+        if (mCopyDone) { cuEventSynchronize(mCopyDone); cuEventDestroy(mCopyDone); }
         releasePlanes();
         CUcontext previous;
         cuCtxPopCurrent(&previous);
     }
+    av_buffer_unref(&mDeviceRef);
 }
 
 QByteArray cudaGlRenderer::deviceName() const {
@@ -114,6 +116,11 @@ void cudaGlRenderer::present(const AVFrame &f) {
         throw std::runtime_error("CUDA 渲染当前支持 NV12 和 P010");
     cudaContextScope active(hw->cuda_ctx);
     mCuda = hw->cuda_ctx;
+    if (!mDeviceRef) {
+        mDeviceRef = av_buffer_ref(frames->device_ref);
+        if (!mDeviceRef) throw std::bad_alloc();
+    }
+    if (!mCopyDone) check(cuEventCreate(&mCopyDone, CU_EVENT_DISABLE_TIMING), "cuEventCreate");
     if (mSize != QSize(f.width, f.height) || format != mFormat) allocate(f, format);
     check(cuGraphicsMapResources(2, mResources, hw->stream), "cuGraphicsMapResources");
     CUresult status = CUDA_SUCCESS;
@@ -129,6 +136,11 @@ void cudaGlRenderer::present(const AVFrame &f) {
         if (status == CUDA_SUCCESS) status = cuMemcpy2DAsync(&copy, hw->stream);
     }
     auto unmapped = cuGraphicsUnmapResources(2, mResources, hw->stream);
+    // Decode may recycle the source as soon as present returns; finish its GPU reads first.
+    auto recorded = cuEventRecord(mCopyDone, hw->stream);
+    auto copied = recorded == CUDA_SUCCESS ? cuEventSynchronize(mCopyDone) : cuStreamSynchronize(hw->stream);
+    check(recorded, "cuEventRecord");
+    check(copied, "CUDA 等待源帧复制完成");
     check(status, "CUDA 纹理更新");
     check(unmapped, "cuGraphicsUnmapResources");
     for (int i = 0; i < 2; ++i) {

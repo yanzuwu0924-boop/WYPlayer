@@ -1,5 +1,6 @@
 #include "playback.h"
-#include "audio.h"
+#include "audioPipeline.h"
+#include "videoDecoderQueue.h"
 #include "mediaResources.h"
 #include <chrono>
 #include <tuple>
@@ -112,6 +113,7 @@ void playbackSession::setPaused(bool value) {
 
 void playbackSession::seekTo(qint64 milliseconds) {
     std::lock_guard<std::mutex> guard(mMutex);
+    ++mGeneration;
     mPendingSeek = milliseconds;
     mWake.notify_all();
 }
@@ -166,11 +168,12 @@ void playbackSession::play() {
     media.codec->get_format = selectFormat;
     media.codec->pkt_timebase = stream->time_base;
     media.codec->thread_count = 1;
-    if (mBackend == decoderBackend::d3d12) media.codec->extra_hw_frames = 3;
+    // Queue + producer/consumer references; D3D12 additionally retains three GPU submissions.
+    media.codec->extra_hw_frames = videoDecoderQueue::maxQueuedFrames + 2 +
+        (mBackend == decoderBackend::d3d12 ? 3 : 0);
     check(avcodec_open2(media.codec, decoder, nullptr), "打开硬件解码器失败");
-    media.packet = av_packet_alloc();
     media.frame = av_frame_alloc();
-    if (!media.packet || !media.frame) throw std::bad_alloc();
+    if (!media.frame) throw std::bad_alloc();
 
     using Clock = std::chrono::steady_clock;
     const auto rate = av_guess_frame_rate(media.input, stream, nullptr);
@@ -196,7 +199,8 @@ void playbackSession::play() {
     emit timelineReady(duration, duration > 0 && media.input->pb && (media.input->pb->seekable & AVIO_SEEKABLE_NORMAL));
     for (unsigned i = 0; i < media.input->nb_streams; ++i)
         if (int(i) != index) media.input->streams[i]->discard = AVDISCARD_ALL;
-    std::unique_ptr<audioTrack> audio;
+    const auto sessionInterrupt = media.input->interrupt_callback;
+    std::unique_ptr<audioPipeline> audio;
     bool alignAudio = true;
     double speed = mPlaybackRate.load();
     bool preview = false;
@@ -204,7 +208,7 @@ void playbackSession::play() {
     auto audioError = [&](const std::exception &error) {
         audio.reset();
         audioIndex = -1;
-        emit audioUnavailable(QString::fromUtf8(error.what()));
+        if (!mStopped) emit audioUnavailable(QString::fromUtf8(error.what()));
     };
     auto prepareAudio = [&](qint64 absoluteMs) {
         const double requested = mPlaybackRate.load();
@@ -218,17 +222,28 @@ void playbackSession::play() {
         } else if (audioIndex >= 0) {
             try {
                 if (!audio) {
-                    audio = std::make_unique<audioTrack>(mBytesRead);
-                    audio->open(mPath, audioIndex, index, media.input->interrupt_callback);
+                    audio = std::make_unique<audioPipeline>(mBytesRead);
+                    audio->open(mPath, audioIndex, index, sessionInterrupt);
                 }
                 if (alignAudio) audio->seek(absoluteMs, speed);
                 alignAudio = false;
                 audio->setVolume(mVolume);
                 audio->fill();
                 audio->pause(mPaused || mScrubbing);
+                while (!audio->ready() && !mStopped && mPendingSeek < 0 && !mFullSpeed) {
+                    audio->fill();
+                    std::unique_lock<std::mutex> lock(mMutex);
+                    mWake.wait_for(lock, std::chrono::milliseconds(5));
+                }
             } catch (const std::exception &error) { audioError(error); }
         }
     };
+    videoDecoderQueue producer(*media.input, *media.codec, index,
+        mMutex, mWake, mStopped, mPendingSeek, mGeneration, [&](AVFrame &frame) {
+            resolveColor(frame, *media.codec, *stream->codecpar);
+            frame.sample_aspect_ratio = av_guess_sample_aspect_ratio(media.input, stream, &frame);
+        });
+    bool queueEnded = false;
     qint64 discardBefore = AV_NOPTS_VALUE;
     qint64 nextPosition = 0;
     auto deadline = Clock::now();
@@ -238,8 +253,10 @@ void playbackSession::play() {
     auto previousColor = std::make_tuple(AV_PIX_FMT_NONE, AVCOL_SPC_UNSPECIFIED, AVCOL_RANGE_UNSPECIFIED);
     auto receive = [&] {
         while (!mStopped && mPendingSeek < 0) {
-            int ret = avcodec_receive_frame(media.codec, media.frame);
-            if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) return;
+            const auto generation = mGeneration.load();
+            int ret = producer.receive(*media.frame);
+            if (ret == AVERROR_EOF) { queueEnded = true; return; }
+            if (ret == AVERROR(EAGAIN)) return;
             check(ret, "读取硬件帧失败");
             AVFrame &f = *media.frame;
             auto pts = f.best_effort_timestamp;
@@ -250,10 +267,9 @@ void playbackSession::play() {
             }
             discardBefore = AV_NOPTS_VALUE;
             if (f.format != format || !f.hw_frames_ctx) throw std::runtime_error("未收到所选设备的硬件帧");
-            resolveColor(f, *media.codec, *stream->codecpar);
             if (f.color_trc == AVCOL_TRC_SMPTE2084 || f.color_trc == AVCOL_TRC_ARIB_STD_B67)
                 throw std::runtime_error("当前版本支持 SDR 视频，尚未实现 HDR 显示");
-            auto sar = av_guess_sample_aspect_ratio(media.input, stream, media.frame);
+            auto sar = f.sample_aspect_ratio;
             double ratio = double(f.width) / f.height * (sar.num > 0 && sar.den > 0 ? av_q2d(sar) : 1.);
             const auto *frames = reinterpret_cast<const AVHWFramesContext *>(f.hw_frames_ctx->data);
             const auto color = std::make_tuple(frames->sw_format, f.colorspace, f.color_range);
@@ -269,7 +285,7 @@ void playbackSession::play() {
                              ? (double(pts) - double(lastPts)) * av_q2d(stream->time_base) : interval;
                 deadline += std::chrono::duration_cast<Clock::duration>(
                     std::chrono::duration<double>((delta >= 0 && delta < 10 ? delta : interval) / speed));
-                if (audio && !audio->finished() && !alignAudio) {
+                if (audio && audio->ready() && !audio->finished() && !alignAudio) {
                     const auto delay = absoluteMs - audio->clockMs();
                     if (delay >= -500 && delay < 10000)
                         deadline = Clock::now() + std::chrono::microseconds(qRound64(delay * 1000.0 / speed));
@@ -296,6 +312,10 @@ void playbackSession::play() {
                 if (audio && !mFullSpeed && !alignAudio) audio->pause(false);
             }
             preview = false;
+            if (mStopped || mPendingSeek >= 0 || generation != mGeneration.load()) {
+                av_frame_unref(media.frame);
+                return;
+            }
             width = f.width; height = f.height; aspect = ratio; lastPts = pts;
             renderer->present(f);
             mPositionMs = qMax<qint64>(0, position);
@@ -305,6 +325,7 @@ void playbackSession::play() {
         }
     };
     while (!mStopped) {
+        if (audio && (mPaused || mScrubbing || mFullSpeed)) audio->pause(true);
         const qint64 target = mPendingSeek.exchange(-1);
         if (target >= 0) {
             // The right endpoint selects the last frame interval, before end-of-stream.
@@ -312,12 +333,15 @@ void playbackSession::play() {
             const qint64 targetMs = qMin(target, last);
             const qint64 stamp = (origin == AV_NOPTS_VALUE ? 0 : origin) + av_rescale_q(targetMs, msBase, timeBase);
             av_frame_unref(media.frame);
-            if (avformat_seek_file(media.input, index, INT64_MIN, stamp, stamp, 0) >= 0) {
+            if (audio) audio->pause(true);
+            const int seekResult = producer.seek(stamp, mGeneration.load());
+            if (mPendingSeek >= 0 || mStopped) continue;
+            if (seekResult >= 0) {
                 if (audio) audio->pause(true);
                 alignAudio = true;
                 preview = mPaused;
                 tailTarget = target >= videoDuration && duration > videoDuration ? target : -1;
-                avcodec_flush_buffers(media.codec);
+                queueEnded = false;
                 discardBefore = stamp;
                 nextPosition = targetMs;
                 mPositionMs = targetMs;
@@ -330,40 +354,32 @@ void playbackSession::play() {
                 receive();
             }
         }
-        int ret = av_read_frame(media.input, media.packet);
-        if (ret == AVERROR_EOF) {
-            check(avcodec_send_packet(media.codec, nullptr), "排空解码器失败");
-            receive();
-            // Let the device consume remaining PCM, including a longer audio tail.
-            const qint64 originMs = origin == AV_NOPTS_VALUE ? 0 : av_rescale_q(origin, timeBase, msBase);
-            if (alignAudio && !mFullSpeed && !mStopped && mPendingSeek < 0 && audioIndex >= 0) {
-                const qint64 start = tailTarget >= 0 ? tailTarget : mPositionMs.load();
-                prepareAudio(originMs + start);
-                if (audio && mPaused) audio->pause(true);
-            }
-            while (audio && !audio->finished() && !mStopped && !mFullSpeed && mPendingSeek < 0) {
-                if (speed != mPlaybackRate.load()) {
-                    prepareAudio(originMs + mPositionMs.load());
-                    if (!audio) break;
-                }
-                audio->setVolume(mVolume);
-                audio->pause(mPaused || mScrubbing);
-                if (!mPaused && !mScrubbing) {
-                    try { audio->fill(); } catch (const std::exception &error) { audioError(error); break; }
-                    mPositionMs = qMax(mPositionMs.load(), audio->clockMs() - originMs);
-                }
-                std::unique_lock<std::mutex> lock(mMutex);
-                mWake.wait_for(lock, std::chrono::milliseconds(10));
-            }
-            if (mPendingSeek >= 0) continue;
-            if (!mStopped && duration > 0) mPositionMs = duration;
-            break;
+        receive();
+        if (mStopped || mPendingSeek >= 0) continue;
+        if (!queueEnded) continue;
+        // Let the device consume remaining PCM, including a longer audio tail.
+        const qint64 originMs = origin == AV_NOPTS_VALUE ? 0 : av_rescale_q(origin, timeBase, msBase);
+        if (alignAudio && !mFullSpeed && !mStopped && mPendingSeek < 0 && audioIndex >= 0) {
+            const qint64 start = tailTarget >= 0 ? tailTarget : mPositionMs.load();
+            prepareAudio(originMs + start);
+            if (audio && mPaused) audio->pause(true);
         }
-        check(ret, "读取视频包失败");
-        if (media.packet->stream_index == index) {
-            check(avcodec_send_packet(media.codec, media.packet), "提交视频包失败");
-            receive();
+        while (audio && !audio->finished() && !mStopped && !mFullSpeed && mPendingSeek < 0) {
+            if (speed != mPlaybackRate.load()) {
+                prepareAudio(originMs + mPositionMs.load());
+                if (!audio) break;
+            }
+            audio->setVolume(mVolume);
+            audio->pause(mPaused || mScrubbing);
+            if (!mPaused && !mScrubbing) {
+                try { audio->fill(); } catch (const std::exception &error) { audioError(error); break; }
+                mPositionMs = qMax(mPositionMs.load(), audio->clockMs() - originMs);
+            }
+            std::unique_lock<std::mutex> lock(mMutex);
+            mWake.wait_for(lock, std::chrono::milliseconds(10));
         }
-        av_packet_unref(media.packet);
+        if (mPendingSeek >= 0) continue;
+        if (!mStopped && duration > 0) mPositionMs = duration;
+        break;
     }
 }

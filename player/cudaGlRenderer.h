@@ -39,6 +39,8 @@ private:
     QOpenGLVertexArrayObject mVao;
     CUdevice mDevice = 0;
     CUcontext mCuda = nullptr;
+    CUevent mCopyDone = nullptr;
+    AVBufferRef *mDeviceRef = nullptr;
     GLuint mTextures[2]{};
     CUgraphicsResource mResources[2]{};
     QSize mSize;

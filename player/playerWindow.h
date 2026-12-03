@@ -40,6 +40,8 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
+    /// 刷新播放统计浮层，并在播放画面上方定位；隐藏时不占布局空间。
+    void updateDebugOverlay();
     /// 在普通窗口边缘给 QWindowKit 留出原生命中区域。
     void updateResizeMargins();
     /// 在播放器中显示状态或错误信息。
@@ -76,6 +78,8 @@ private:
     QComboBox *mDecoder;
     QComboBox *mRenderer;
     QCheckBox *mFullSpeed;
+    QCheckBox *mShowDebug;
+    QLabel *mDebugOverlay;
     QPushButton *mSpeed;
     double mPlaybackRate = 1.0;
     QLabel *mFps;

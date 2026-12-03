@@ -1,3 +1,4 @@
 <RCC><qresource prefix="/art">
   <file alias="lake">covers/lake.png</file>
+  <file alias="chevron-down">chevron-down.svg</file>
 </qresource></RCC>

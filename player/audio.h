@@ -11,7 +11,7 @@ extern "C" {
 #include <libavfilter/avfilter.h>
 }
 
-/// 在播放线程中解码并缓存立体声 PCM，由 SDL 设备线程消费。
+/// 在音频生产线程中解码并缓存立体声 PCM，由 SDL 设备线程消费。
 class audioTrack {
 public:
     /// 将音轨的文件输入绑定到会话读取计数器。

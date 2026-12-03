@@ -5,7 +5,7 @@
 #include <condition_variable>
 #include <mutex>
 
-/// 在工作线程中解码并呈现视频，协调音频时钟和播放控制。
+/// 管理播放会话，由本线程消费硬件帧，独立生产线程处理视频与音频。
 class playbackSession final : public QThread {
     Q_OBJECT
 public:
@@ -58,6 +58,7 @@ private:
     std::atomic<quint64> mPresented{0};
     std::atomic<quint64> mBytesRead{0};
     std::atomic<qint64> mPendingSeek{-1};
+    std::atomic<uint64_t> mGeneration{0};
     std::atomic<qint64> mPositionMs{0};
     std::atomic<bool> mScrubbing{false};
     std::atomic<bool> mPaused{false};
