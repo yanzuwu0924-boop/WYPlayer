@@ -1,5 +1,6 @@
 lessThan(QT_MAJOR_VERSION, 6): error("The bundled QWindowKit requires Qt 6. Select Desktop Qt 6.9.0 MSVC2022 64bit.")
 QT += widgets
+INCLUDEPATH += $$PWD
 
 SOURCES += \
     $$PWD/demoWindow.cpp \
@@ -35,7 +36,7 @@ RESOURCES += \
 QWK_DIR = $$(QWK_DIR)
 isEmpty(QWK_DIR) {
     win32-g++: error("The bundled QWindowKit uses MSVC2022 64-bit. Select the MSVC kit or set QWK_DIR to your MinGW build of QWindowKit.")
-    QWK_DIR = $$clean_path($$PWD/../third_party/qwindowkit)
+    QWK_DIR = $$clean_path($$PWD/../../third_party/qwindowkit)
 }
 !exists("$$QWK_DIR/share/QWindowKit/qmake/QWKWidgets.pri"): error("Set QWK_DIR to a QWindowKit installation for this Qt kit")
 include("$$QWK_DIR/share/QWindowKit/qmake/QWKWidgets.pri")
