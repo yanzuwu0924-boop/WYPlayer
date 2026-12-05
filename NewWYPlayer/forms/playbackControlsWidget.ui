@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui version="4.0">
+  <class>playbackControlsWidget</class>
+  <widget class="QWidget" name="playbackControlsWidget">
+    <property name="styleSheet">
+      <string>playbackControlsWidget {background:#101923;border-top:1px solid #243441;}
+QLabel {color:#a8bfce;}
+QToolButton, QComboBox {color:#d6e3ed;background:#1b2d38;border:1px solid #344957;border-radius:4px;padding:5px 10px;}
+QToolButton:hover, QToolButton:checked {background:#274856;}
+QToolButton:disabled, QComboBox:disabled {color:#9eb5c2;}
+QSlider::groove:horizontal {height:4px;background:#30444f;border-radius:2px;}
+QSlider::sub-page:horizontal {background:#57cbbb;border-radius:2px;}
+QSlider::handle:horizontal {width:10px;margin:-4px 0;background:#a3f1de;border-radius:5px;}</string>
+    </property>
+    <layout class="QVBoxLayout" name="controlsLayout">
+      <property name="leftMargin">
+        <number>16</number>
+      </property>
+      <property name="topMargin">
+        <number>10</number>
+      </property>
+      <property name="rightMargin">
+        <number>16</number>
+      </property>
+      <property name="bottomMargin">
+        <number>12</number>
+      </property>
+      <property name="spacing">
+        <number>8</number>
+      </property>
+      <item>
+        <layout class="QHBoxLayout" name="timelineLayout">
+          <property name="leftMargin">
+            <number>0</number>
+          </property>
+          <property name="topMargin">
+            <number>0</number>
+          </property>
+          <property name="rightMargin">
+            <number>0</number>
+          </property>
+          <property name="bottomMargin">
+            <number>0</number>
+          </property>
+          <property name="spacing">
+            <number>8</number>
+          </property>
+          <item>
+            <widget class="QLabel" name="currentTime">
+              <property name="text">
+                <string>04:26</string>
+              </property>
+            </widget>
+          </item>
+          <item>
+            <widget class="QSlider" name="timeline">
+              <property name="enabled">
+                <bool>false</bool>
+              </property>
+              <property name="orientation">
+                <enum>Qt::Horizontal</enum>
+              </property>
+              <property name="maximum">
+                <number>756</number>
+              </property>
+              <property name="value">
+                <number>266</number>
+              </property>
+            </widget>
+          </item>
+          <item>
+            <widget class="QLabel" name="totalTime">
+              <property name="text">
+                <string>12:36</string>
+              </property>
+            </widget>
+          </item>
+        </layout>
+      </item>
+      <item>
+        <layout class="QHBoxLayout" name="actionsLayout">
+          <property name="leftMargin">
+            <number>0</number>
+          </property>
+          <property name="topMargin">
+            <number>0</number>
+          </property>
+          <property name="rightMargin">
+            <number>0</number>
+          </property>
+          <property name="bottomMargin">
+            <number>0</number>
+          </property>
+          <property name="spacing">
+            <number>8</number>
+          </property>
+          <item>
+            <widget class="QToolButton" name="playButton">
+              <property name="icon">
+                <iconset resource="../resources/playbackControls.qrc">
+                  <normaloff>:/playback/play.svg</normaloff>
+                </iconset>
+              </property>
+              <property name="iconSize">
+                <size>
+                  <width>16</width>
+                  <height>16</height>
+                </size>
+              </property>
+              <property name="accessibleName">
+                <string>播放</string>
+              </property>
+              <property name="focusPolicy">
+                <enum>Qt::NoFocus</enum>
+              </property>
+              <property name="enabled">
+                <bool>false</bool>
+              </property>
+            </widget>
+          </item>
+          <item>
+            <widget class="QLabel" name="fileName">
+              <property name="text">
+                <string>未打开媒体</string>
+              </property>
+            </widget>
+          </item>
+          <item>
+            <spacer name="actionsSpace">
+              <property name="orientation">
+                <enum>Qt::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+                <size>
+                  <width>0</width>
+                  <height>0</height>
+                </size>
+              </property>
+            </spacer>
+          </item>
+          <item>
+            <widget class="QToolButton" name="volumeButton">
+              <property name="text">
+                <string>音量</string>
+              </property>
+              <property name="focusPolicy">
+                <enum>Qt::NoFocus</enum>
+              </property>
+              <property name="enabled">
+                <bool>false</bool>
+              </property>
+            </widget>
+          </item>
+          <item>
+            <widget class="QSlider" name="volume">
+              <property name="enabled">
+                <bool>false</bool>
+              </property>
+              <property name="orientation">
+                <enum>Qt::Horizontal</enum>
+              </property>
+              <property name="maximum">
+                <number>100</number>
+              </property>
+              <property name="value">
+                <number>70</number>
+              </property>
+              <property name="maximumSize">
+                <size>
+                  <width>88</width>
+                  <height>16777215</height>
+                </size>
+              </property>
+            </widget>
+          </item>
+          <item>
+            <widget class="QComboBox" name="speed">
+              <property name="enabled">
+                <bool>false</bool>
+              </property>
+              <property name="currentIndex">
+                <number>1</number>
+              </property>
+              <item>
+                <property name="text">
+                  <string>0.5×</string>
+                </property>
+              </item>
+              <item>
+                <property name="text">
+                  <string>1.0×</string>
+                </property>
+              </item>
+              <item>
+                <property name="text">
+                  <string>1.5×</string>
+                </property>
+              </item>
+              <item>
+                <property name="text">
+                  <string>2.0×</string>
+                </property>
+              </item>
+            </widget>
+          </item>
+          <item>
+            <widget class="QToolButton" name="settingsButton">
+              <property name="text">
+                <string>布局选项</string>
+              </property>
+              <property name="focusPolicy">
+                <enum>Qt::NoFocus</enum>
+              </property>
+              <property name="checkable">
+                <bool>true</bool>
+              </property>
+            </widget>
+          </item>
+          <item>
+            <widget class="QToolButton" name="fullscreenButton">
+              <property name="text">
+                <string>全屏</string>
+              </property>
+              <property name="focusPolicy">
+                <enum>Qt::NoFocus</enum>
+              </property>
+            </widget>
+          </item>
+        </layout>
+      </item>
+    </layout>
+  </widget>
+  <resources>
+    <include location="../resources/playbackControls.qrc"/>
+  </resources>
+  <connections/>
+</ui>

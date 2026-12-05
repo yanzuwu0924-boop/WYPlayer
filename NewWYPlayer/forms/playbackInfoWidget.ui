@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui version="4.0">
+  <class>playbackInfoWidget</class>
+  <widget class="QWidget" name="playbackInfoWidget">
+    <layout class="QVBoxLayout" name="infoOverlayLayout">
+      <property name="leftMargin">
+        <number>16</number>
+      </property>
+      <property name="topMargin">
+        <number>16</number>
+      </property>
+      <property name="rightMargin">
+        <number>0</number>
+      </property>
+      <property name="bottomMargin">
+        <number>0</number>
+      </property>
+      <property name="spacing">
+        <number>0</number>
+      </property>
+      <item>
+        <widget class="QFrame" name="infoPanel">
+          <property name="styleSheet">
+          <string>QFrame#infoPanel {background:#141f2b;border:1px solid #30404f;border-radius:8px;}
+QLabel {background:transparent;color:#d6e3ed;}
+QLabel#heading {color:#f1f7fb;font-weight:700;}</string>
+          </property>
+          <layout class="QGridLayout" name="infoLayout">
+            <property name="leftMargin">
+              <number>12</number>
+            </property>
+            <property name="topMargin">
+              <number>10</number>
+            </property>
+            <property name="rightMargin">
+              <number>12</number>
+            </property>
+            <property name="bottomMargin">
+              <number>10</number>
+            </property>
+            <property name="spacing">
+              <number>6</number>
+            </property>
+            <item row="0" column="0" colspan="2">
+              <widget class="QLabel" name="heading">
+                <property name="text">
+                  <string>播放信息</string>
+                </property>
+              </widget>
+            </item>
+            <item row="1" column="0">
+              <widget class="QLabel" name="resolutionKey">
+                <property name="text">
+                  <string>分辨率</string>
+                </property>
+              </widget>
+            </item>
+            <item row="1" column="1">
+              <widget class="QLabel" name="resolutionValue">
+                <property name="text">
+                  <string>3840 × 2160</string>
+                </property>
+              </widget>
+            </item>
+            <item row="2" column="0">
+              <widget class="QLabel" name="decoderKey">
+                <property name="text">
+                  <string>解码方式</string>
+                </property>
+              </widget>
+            </item>
+            <item row="2" column="1">
+              <widget class="QLabel" name="decoderValue">
+                <property name="text">
+                  <string>D3D11VA</string>
+                </property>
+              </widget>
+            </item>
+            <item row="3" column="0">
+              <widget class="QLabel" name="colorKey">
+                <property name="text">
+                  <string>位深与色彩</string>
+                </property>
+              </widget>
+            </item>
+            <item row="3" column="1">
+              <widget class="QLabel" name="colorValue">
+                <property name="text">
+                  <string>10-bit · BT.709</string>
+                </property>
+              </widget>
+            </item>
+            <item row="4" column="0">
+              <widget class="QLabel" name="fpsKey">
+                <property name="text">
+                  <string>实时帧率</string>
+                </property>
+              </widget>
+            </item>
+            <item row="4" column="1">
+              <widget class="QLabel" name="fpsValue">
+                <property name="text">
+                  <string>60.0 FPS</string>
+                </property>
+              </widget>
+            </item>
+            <item row="5" column="0">
+              <widget class="QLabel" name="readKey">
+                <property name="text">
+                  <string>读取速度</string>
+                </property>
+              </widget>
+            </item>
+            <item row="5" column="1">
+              <widget class="QLabel" name="readValue">
+                <property name="text">
+                  <string>86.5 MB/s</string>
+                </property>
+              </widget>
+            </item>
+          </layout>
+        </widget>
+      </item>
+    </layout>
+  </widget>
+  <resources/>
+  <connections/>
+</ui>

@@ -1,0 +1,8 @@
+/build*/
+/debug/
+/release/
+/Makefile*
+/.qmake.stash
+/ui_*.h
+/moc_*.cpp
+*.pro.user*

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui version="4.0">
+  <class>subtitlePlaceholderWidget</class>
+  <widget class="QWidget" name="subtitlePlaceholderWidget">
+    <layout class="QVBoxLayout" name="subtitleLayout">
+      <property name="leftMargin">
+        <number>80</number>
+      </property>
+      <property name="topMargin">
+        <number>0</number>
+      </property>
+      <property name="rightMargin">
+        <number>80</number>
+      </property>
+      <property name="bottomMargin">
+        <number>16</number>
+      </property>
+      <property name="spacing">
+        <number>0</number>
+      </property>
+      <item>
+        <widget class="QFrame" name="subtitlePanel">
+          <layout class="QVBoxLayout" name="subtitlePanelLayout">
+            <property name="leftMargin">
+              <number>12</number>
+            </property>
+            <property name="topMargin">
+              <number>8</number>
+            </property>
+            <property name="rightMargin">
+              <number>12</number>
+            </property>
+            <property name="bottomMargin">
+              <number>8</number>
+            </property>
+            <property name="spacing">
+              <number>0</number>
+            </property>
+            <item>
+              <widget class="QLabel" name="sampleSubtitle">
+                <property name="text">
+                  <string>这是一行字幕示例。</string>
+                </property>
+                <property name="alignment">
+                  <set>Qt::AlignCenter</set>
+                </property>
+                <property name="styleSheet">
+                  <string>QLabel {color:#f6fafc;font-size:22px;font-weight:600;}</string>
+                </property>
+              </widget>
+            </item>
+          </layout>
+        </widget>
+      </item>
+    </layout>
+  </widget>
+  <resources/>
+  <connections/>
+</ui>

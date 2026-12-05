@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui version="4.0">
+  <class>previewSettingsWidget</class>
+  <widget class="QWidget" name="previewSettingsWidget">
+    <layout class="QVBoxLayout" name="settingsOverlayLayout">
+      <property name="leftMargin">
+        <number>0</number>
+      </property>
+      <property name="topMargin">
+        <number>0</number>
+      </property>
+      <property name="rightMargin">
+        <number>16</number>
+      </property>
+      <property name="bottomMargin">
+        <number>12</number>
+      </property>
+      <property name="spacing">
+        <number>0</number>
+      </property>
+      <item>
+        <widget class="QFrame" name="settingsPanel">
+          <property name="styleSheet">
+          <string>QFrame#settingsPanel {background:#141f2b;border:1px solid #30404f;border-radius:8px;}
+QLabel {background:transparent;color:#d6e3ed;}
+QLabel#heading {color:#f1f7fb;font-weight:700;}
+QCheckBox, QComboBox {color:#d6e3ed;}
+QComboBox {background:#1b2d38;border:1px solid #344957;border-radius:4px;padding:4px 8px;}</string>
+          </property>
+          <layout class="QVBoxLayout" name="settingsLayout">
+            <property name="leftMargin">
+              <number>12</number>
+            </property>
+            <property name="topMargin">
+              <number>10</number>
+            </property>
+            <property name="rightMargin">
+              <number>12</number>
+            </property>
+            <property name="bottomMargin">
+              <number>10</number>
+            </property>
+            <property name="spacing">
+              <number>8</number>
+            </property>
+            <item>
+              <widget class="QLabel" name="heading">
+                <property name="text">
+                  <string>布局选项</string>
+                </property>
+              </widget>
+            </item>
+            <item>
+              <widget class="QCheckBox" name="showInfo">
+                <property name="text">
+                  <string>显示播放信息</string>
+                </property>
+                <property name="checked">
+                  <bool>true</bool>
+                </property>
+              </widget>
+            </item>
+            <item>
+              <widget class="QCheckBox" name="showSubtitles">
+                <property name="text">
+                  <string>显示字幕</string>
+                </property>
+                <property name="checked">
+                  <bool>true</bool>
+                </property>
+              </widget>
+            </item>
+            <item>
+              <widget class="QComboBox" name="subtitleBackdrop">
+                <item>
+                  <property name="text">
+                    <string>字幕底板：透明</string>
+                  </property>
+                </item>
+                <item>
+                  <property name="text">
+                    <string>字幕底板：半透明</string>
+                  </property>
+                </item>
+                <item>
+                  <property name="text">
+                    <string>字幕底板：不透明</string>
+                  </property>
+                </item>
+              </widget>
+            </item>
+          </layout>
+        </widget>
+      </item>
+    </layout>
+  </widget>
+  <resources/>
+  <connections/>
+</ui>

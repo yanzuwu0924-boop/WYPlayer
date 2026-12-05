@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="/playback">
+    <file alias="play.svg">icons/play.svg</file>
+  </qresource>
+</RCC>
