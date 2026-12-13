@@ -1,55 +1,119 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ui version="4.0">
-  <class>playbackSettingsDialog</class>
-  <widget class="QDialog" name="playbackSettingsDialog">
-    <property name="geometry"><rect><x>0</x><y>0</y><width>360</width><height>144</height></rect></property>
-    <property name="windowTitle"><string>设置</string></property>
-    <layout class="QVBoxLayout" name="settingsLayout">
-      <property name="leftMargin"><number>20</number></property>
-      <property name="topMargin"><number>16</number></property>
-      <property name="rightMargin"><number>20</number></property>
-      <property name="bottomMargin"><number>16</number></property>
-      <property name="spacing"><number>12</number></property>
-      <item>
-        <layout class="QFormLayout" name="optionsForm">
-          <property name="fieldGrowthPolicy"><enum>QFormLayout::AllNonFixedFieldsGrow</enum></property>
-          <item row="0" column="0">
-            <widget class="QLabel" name="decoderLabel">
-              <property name="text"><string>解码方式</string></property>
-              <property name="buddy"><cstring>decoder</cstring></property>
-            </widget>
-          </item>
-          <item row="0" column="1">
-            <widget class="QComboBox" name="decoder">
-              <item><property name="text"><string>D3D11VA</string></property></item>
-              <item><property name="text"><string>DXVA2</string></property></item>
-              <item><property name="text"><string>CUDA</string></property></item>
-              <item><property name="text"><string>D3D12VA</string></property></item>
-              <item><property name="text"><string>软件解码</string></property></item>
-            </widget>
-          </item>
-          <item row="1" column="0">
-            <widget class="QLabel" name="rendererLabel">
-              <property name="text"><string>渲染方式</string></property>
-              <property name="buddy"><cstring>renderer</cstring></property>
-            </widget>
-          </item>
-          <item row="1" column="1">
-            <widget class="QComboBox" name="renderer">
-              <property name="enabled"><bool>false</bool></property>
-              <item><property name="text"><string>Direct3D 11 / QRhiWidget</string></property></item>
-            </widget>
-          </item>
-        </layout>
-      </item>
-      <item alignment="Qt::AlignRight">
-        <widget class="QPushButton" name="closeDialog">
-          <property name="text"><string>关闭</string></property>
-          <property name="autoDefault"><bool>false</bool></property>
-        </widget>
-      </item>
+ <class>playbackSettingsDialog</class>
+ <widget class="QDialog" name="playbackSettingsDialog">
+  <property name="geometry"><rect><x>0</x><y>0</y><width>700</width><height>426</height></rect></property>
+  <property name="windowTitle"><string>设置</string></property>
+  <layout class="QVBoxLayout" name="settingsLayout">
+   <property name="leftMargin"><number>22</number></property>
+   <property name="topMargin"><number>20</number></property>
+   <property name="rightMargin"><number>22</number></property>
+   <property name="bottomMargin"><number>18</number></property>
+   <property name="spacing"><number>10</number></property>
+   <item><widget class="QLabel" name="settingsTitle"><property name="text"><string>播放方案</string></property></widget></item>
+   <item><widget class="QLabel" name="settingsHint"><property name="text"><string>选择后自动保存，下次打开视频时生效。</string></property></widget></item>
+   <item>
+    <widget class="QFrame" name="schemePanel">
+     <layout class="QGridLayout" name="schemeLayout" columnstretch="5,4,4,4,4">
+      <property name="leftMargin"><number>14</number></property>
+      <property name="rightMargin"><number>14</number></property>
+      <property name="topMargin"><number>12</number></property>
+      <property name="bottomMargin"><number>8</number></property>
+      <property name="horizontalSpacing"><number>8</number></property>
+      <property name="verticalSpacing"><number>3</number></property>
+      <item row="0" column="0"><widget class="QLabel" name="schemeHeading"><property name="text"><string>解码方式</string></property></widget></item>
+      <item row="0" column="1"><widget class="QLabel" name="avcHeading"><property name="text"><string>H.264  8 位</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+      <item row="0" column="2"><widget class="QLabel" name="hevcHeading"><property name="text"><string>HEVC  10 位</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+      <item row="0" column="3"><widget class="QLabel" name="av1EightHeading"><property name="text"><string>AV1  8 位</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+      <item row="0" column="4"><widget class="QLabel" name="av1TenHeading"><property name="text"><string>AV1  10 位</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="1" column="0">
+          <widget class="QRadioButton" name="backend0">
+            <property name="text"><string>D3D11VA</string></property>
+            <property name="minimumSize"><size><width>125</width><height>34</height></size></property>
+          </widget>
+        </item>
+        <item row="1" column="1"><widget class="QLabel" name="h264Result0"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="1" column="2"><widget class="QLabel" name="hevcResult0"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="1" column="3"><widget class="QLabel" name="av1EightResult0"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="1" column="4"><widget class="QLabel" name="av1TenResult0"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="2" column="0">
+          <widget class="QRadioButton" name="backend1">
+            <property name="text"><string>DXVA2</string></property>
+            <property name="minimumSize"><size><width>125</width><height>34</height></size></property>
+          </widget>
+        </item>
+        <item row="2" column="1"><widget class="QLabel" name="h264Result1"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="2" column="2"><widget class="QLabel" name="hevcResult1"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="2" column="3"><widget class="QLabel" name="av1EightResult1"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="2" column="4"><widget class="QLabel" name="av1TenResult1"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="3" column="0">
+          <widget class="QRadioButton" name="backend2">
+            <property name="text"><string>CUDA</string></property>
+            <property name="minimumSize"><size><width>125</width><height>34</height></size></property>
+          </widget>
+        </item>
+        <item row="3" column="1"><widget class="QLabel" name="h264Result2"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="3" column="2"><widget class="QLabel" name="hevcResult2"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="3" column="3"><widget class="QLabel" name="av1EightResult2"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="3" column="4"><widget class="QLabel" name="av1TenResult2"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="4" column="0">
+          <widget class="QRadioButton" name="backend3">
+            <property name="text"><string>D3D12VA</string></property>
+            <property name="minimumSize"><size><width>125</width><height>34</height></size></property>
+          </widget>
+        </item>
+        <item row="4" column="1"><widget class="QLabel" name="h264Result3"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="4" column="2"><widget class="QLabel" name="hevcResult3"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="4" column="3"><widget class="QLabel" name="av1EightResult3"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="4" column="4"><widget class="QLabel" name="av1TenResult3"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="5" column="0">
+          <widget class="QRadioButton" name="backend4">
+            <property name="text"><string>软解 + D3D11</string></property>
+            <property name="minimumSize"><size><width>125</width><height>34</height></size></property>
+          </widget>
+        </item>
+        <item row="5" column="1"><widget class="QLabel" name="h264Result4"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="5" column="2"><widget class="QLabel" name="hevcResult4"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="5" column="3"><widget class="QLabel" name="av1EightResult4"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="5" column="4"><widget class="QLabel" name="av1TenResult4"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="6" column="0">
+          <widget class="QRadioButton" name="backend5">
+            <property name="text"><string>软解 + QPainter</string></property>
+            <property name="minimumSize"><size><width>125</width><height>34</height></size></property>
+          </widget>
+        </item>
+        <item row="6" column="1"><widget class="QLabel" name="h264Result5"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="6" column="2"><widget class="QLabel" name="hevcResult5"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="6" column="3"><widget class="QLabel" name="av1EightResult5"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+        <item row="6" column="4"><widget class="QLabel" name="av1TenResult5"><property name="text"><string>未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="probeHint">
+     <property name="wordWrap"><bool>true</bool></property>
+     <property name="text"><string>环境检测使用内置样帧，结果仅适用于所测格式。</string></property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="actions">
+     <item>
+      <widget class="QPushButton" name="detect">
+       <property name="text"><string>检测环境</string></property>
+       <property name="autoDefault"><bool>false</bool></property>
+      </widget>
+     </item>
+     <item><spacer name="gap"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>8</height></size></property></spacer></item>
+     <item>
+      <widget class="QPushButton" name="closeDialog">
+       <property name="text"><string>关闭</string></property>
+       <property name="autoDefault"><bool>false</bool></property>
+      </widget>
+     </item>
     </layout>
-  </widget>
-  <resources/>
-  <connections/>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
 </ui>

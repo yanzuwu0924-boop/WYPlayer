@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/probes">
+        <file>h264.264</file>
+        <file>hevc.265</file>
+        <file>av1-8.obu</file>
+        <file>av1-10.obu</file>
+    </qresource>
+</RCC>

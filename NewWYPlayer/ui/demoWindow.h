@@ -41,6 +41,8 @@ class demoWindow final : public QWidget {
     void refreshRecentFiles();
     /// 将打开失败的提示交给当前活动的窗口。
     void showNotice(const QString &message);
+    /// 使用纯文本展示文件名和播放核心返回的失败原因。
+    void showPlaybackError(const QString &path, const QString &reason);
 
     playbackSessionManager &mSessions;
     QSettings mSettings;

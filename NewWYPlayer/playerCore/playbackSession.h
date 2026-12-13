@@ -1,6 +1,7 @@
 #pragma once
 #include "audioTrackInfo.h"
 #include "subtitlePipeline.h"
+#include "thumbnailReader.h"
 #include "videoFrameExchange.h"
 #include <QThread>
 #include <QAtomicInteger>
@@ -19,13 +20,15 @@ public:
     void setFullSpeed(bool enabled);
     /// 设置常速模式下的播放倍速，范围为 0.5 至 2.0。
     void setPlaybackRate(double rate);
-    /// 在 Qt 设备就绪后启动调度线程。
-    void startPlayback(void *device);
+    /// 显示控件就绪后启动调度，QPainter 路径无需图形设备。
+    void startPlayback(void *device = nullptr, int framesInFlight = 0);
     /// 提供界面和调度线程之间的单帧交接点。
     videoFrameExchange &exchange();
+    /// 返回仅服务于当前文件的进度条预览读取器。
+    thumbnailReader &thumbnails();
     /// 报告界面渲染失败并中断后台等待。
     void renderFailed(const QString &error);
-    /// 返回当前选择的硬解后端。
+    /// 返回当前选择的解码后端。
     decoderBackend backend() const;
     /// 切换暂停状态并唤醒播放线程。
     void setPaused(bool paused);
@@ -35,6 +38,8 @@ public:
     void setScrubbing(bool active);
     /// 提交以毫秒为单位的目标位置并唤醒播放线程。
     void seekTo(qint64 milliseconds);
+    /// 提交 QPainter 视频区域的物理像素尺寸，连续调整时仅保留最新值。
+    void setPainterSize(QSize size);
     /// 请求在当前播放位置切换内封音轨，同时保留暂停和倍速状态。
     void selectAudioTrack(int streamIndex);
     /// 立即清除旧字幕，并请求后台读取新轨道。
@@ -72,8 +77,8 @@ signals:
     void picture(int width, int height, double aspect, QString sourceColor);
     /// 第一帧已成功呈现，可以记录本次播放。
     void startedPlayback();
-    /// 报告本次播放的结束状态或错误。
-    void result(QString message);
+    /// 区分异常与正常结束，让界面仅针对失败弹窗。
+    void result(QString message, bool failed);
 protected:
     /// 执行播放并将结束状态或异常发送给界面。
     void run() override;
@@ -93,7 +98,9 @@ private:
     };
     QString mPath;
     decoderBackend mBackend;
-    QSharedPointer<ID3D11Device> mDevice;
+    QSharedPointer<IUnknown> mDevice;
+    bool mStarted = false;
+    int mRetainedSurfaces = 0;
     videoFrameExchange mExchange;
     QString mRenderError;
     qint64 mStartPositionMs;
@@ -104,11 +111,13 @@ private:
     QAtomicInteger<quint64> mPresented{0};
     QAtomicInteger<quint64> mBytesRead{0};
     subtitlePipeline mSubtitles;
+    thumbnailReader mThumbnails;
     QAtomicInteger<qint64> mPendingSeek{-1};
     QAtomicInteger<uint64_t> mGeneration{0};
     QAtomicInteger<qint64> mPositionMs{0};
     QAtomicInt mScrubbing{false};
-    QAtomicInt mTrackChangePending{false};
+    QAtomicInt mPresentationPending{0};
+    QSize mPainterSize;
     int mRequestedAudioTrack = -1;
     QAtomicInt mPaused{false};
     QAtomicInteger<int> mVolume{100};

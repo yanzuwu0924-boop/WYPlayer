@@ -1,6 +1,7 @@
 #include "playbackControlsWidget.h"
 #include "ui_playbackControlsWidget.h"
 #include "playerTheme.h"
+#include "timelinePreviewWidget.h"
 
 #include <QEnterEvent>
 #include <QMouseEvent>
@@ -211,9 +212,8 @@ void playbackControlsWidget::updatePauseButton(bool paused) {
     mUi->playButton->setAccessibleName(label);
 }
 
-void playbackControlsWidget::setTimelinePreview(QLabel *preview) {
+void playbackControlsWidget::setTimelinePreview(timelinePreviewWidget *preview) {
     mPreview = preview;
-    applyTimelinePreviewTheme(preview);
 }
 
 void playbackControlsWidget::setTimeline(qint64 duration, bool seekable) {
@@ -269,13 +269,6 @@ bool playbackControlsWidget::eventFilter(QObject *watched, QEvent *event) {
 void playbackControlsWidget::showTimelinePreview(qreal x) {
     auto *slider = mUi->timeline;
     const auto target = mDuration * slider->valueAt(x) / slider->maximum();
-    const auto text = timeText(target);
-    if (mPreview->text() != text) {
-        mPreview->setText(text);
-        mPreview->adjustSize();
-    }
     const auto origin = slider->mapTo(mPreview->parentWidget(), QPoint());
-    const int left = qBound(0, qRound(x) - mPreview->width() / 2, qMax(0, slider->width() - mPreview->width()));
-    mPreview->move(origin.x() + left, qMax(0, origin.y() - mPreview->height() - 6));
-    if (mPreview->isHidden()) mPreview->show();
+    mPreview->present(QRect(origin, slider->size()), qRound(x), target, timeText(target));
 }

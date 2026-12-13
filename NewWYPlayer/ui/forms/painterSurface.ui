@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ui version="4.0">
+ <class>painterSurface</class>
+ <widget class="QWidget" name="painterSurface">
+  <layout class="QVBoxLayout" name="surfaceLayout">
+   <property name="spacing"><number>0</number></property>
+   <property name="leftMargin"><number>0</number></property>
+   <property name="topMargin"><number>0</number></property>
+   <property name="rightMargin"><number>0</number></property>
+   <property name="bottomMargin"><number>0</number></property>
+   <item><widget class="painterVideoWidget" name="display"/></item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>painterVideoWidget</class>
+   <extends>QWidget</extends>
+   <header>painterVideoWidget.h</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

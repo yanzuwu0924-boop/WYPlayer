@@ -101,9 +101,22 @@ QString themedStyle(QString style) {
 
 void applyPlayerTheme(QWidget *window) {
     static const auto style = themedStyle(QStringLiteral(R"(
-        QWidget#demoWindow, QWidget#playbackWindow, homePageWidget, QDialog#playbackSettingsDialog {background:@window@;}
+        QWidget#demoWindow, QWidget#playbackWindow, homePageWidget, QDialog#playbackSettingsDialog, QMessageBox {background:@window@;}
         QLabel, QPushButton, QCheckBox, QComboBox, QLineEdit, QTreeWidget, QGroupBox, QMenu {color:@text@;}
         QLabel {background:transparent;}
+        QLabel#settingsTitle {color:@heading@;font-size:19px;font-weight:600;}
+        QLabel#settingsHint, QLabel#probeHint, QLabel#schemeHeading, QLabel#avcHeading, QLabel#hevcHeading,
+        QLabel#av1EightHeading, QLabel#av1TenHeading {color:@mutedText@;}
+        QFrame#schemePanel {background:@surface@;border:1px solid @line@;border-radius:9px;}
+        QFrame#schemePanel QLabel[probeError="true"] {color:@notice@;}
+        QRadioButton {color:@text@;spacing:10px;padding:0 5px;border-radius:5px;}
+        QRadioButton:hover, QRadioButton:focus {background:@hover@;}
+        QRadioButton:checked {color:@heading@;font-weight:600;}
+        QRadioButton:disabled, QPushButton#detect:disabled {color:@disabledText@;}
+        QRadioButton::indicator {width:14px;height:14px;border:1px solid @focus@;border-radius:8px;background:@window@;}
+        QRadioButton::indicator:checked {width:8px;height:8px;border:4px solid @heading@;background:@window@;}
+        QPushButton#detect:enabled {background:@text@;color:@window@;border-color:@text@;font-weight:600;}
+        QPushButton#detect:enabled:hover {background:@heading@;}
         QLabel#homeHeading {color:@heading@;font-size:30px;font-weight:700;}
         QLabel#recentHeading {font-size:18px;font-weight:600;}
         QLabel#homeNotice {color:@text@;background:@hover@;border:1px solid @line@;border-radius:6px;padding:8px;}
@@ -178,8 +191,10 @@ void applyPlaybackControlsTheme(QWidget *panel) {
 
 void applyTimelinePreviewTheme(QWidget *preview) {
     static const auto style = themedStyle(QStringLiteral(R"(
-        QLabel {color:@heading@;background:rgba(@windowRgb@,222);border:1px solid rgba(@overlayLineRgb@,48);
-                border-radius:7px;padding:4px 10px;font-size:14px;font-weight:600;}
+        timelinePreviewWidget {background:rgba(@windowRgb@,232);border:1px solid rgba(@overlayLineRgb@,65);
+                               border-radius:8px;}
+        QLabel#timestamp {color:@heading@;padding:0 5px;font-size:14px;font-weight:600;}
+        QLabel#thumbnail {background:@window@;}
     )"));
     preview->setStyleSheet(style);
 }

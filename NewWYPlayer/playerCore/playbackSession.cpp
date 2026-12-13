@@ -5,6 +5,7 @@
 #include "mediaResources.h"
 #include "playerError.h"
 #include <QDeadlineTimer>
+#include <QDebug>
 #include <QElapsedTimer>
 #include <QHash>
 #include <QScopedPointer>
@@ -18,8 +19,15 @@ extern "C" {
 }
 
 namespace {
+constexpr int tracksChanged = 1;
+constexpr int painterSizeChanged = 2;
+
 void check(int ret, const char *action) {
     if (ret >= 0) return;
+    if (ret == AVERROR_INVALIDDATA)
+        throw playerError(QString::fromUtf8(action) + QStringLiteral("，文件可能已损坏或格式不受支持。"));
+    if (ret == AVERROR_STREAM_NOT_FOUND)
+        throw playerError(QStringLiteral("文件中没有可播放的视频流。"));
     char detail[AV_ERROR_MAX_STRING_SIZE]{};
     av_strerror(ret, detail, sizeof(detail));
     throw playerError(QString::fromUtf8(action) + QStringLiteral(" · ") + QString::fromUtf8(detail));
@@ -66,7 +74,7 @@ bool playbackSession::reachedEnd() const { return mReachedEnd.loadAcquire(); }
 
 playbackSession::playbackSession(const QString &path, decoderBackend backend, bool fullSpeed, qint64 startPositionMs)
     : mPath(path), mBackend(backend), mStartPositionMs(startPositionMs), mFullSpeed(fullSpeed),
-      mSubtitles(path, mBytesRead) {
+      mSubtitles(path, mBytesRead), mThumbnails(path, mBytesRead) {
     connect(&mSubtitles, &subtitlePipeline::failed, this, [this](const QString &message, quint64 revision) {
         if (!mStopped && revision == mSubtitles.revision()) emit subtitleUnavailable(message);
     }, Qt::QueuedConnection);
@@ -92,9 +100,14 @@ void playbackSession::setScrubbing(bool active) {
     mWake.wakeAll();
 }
 
-void playbackSession::startPlayback(void *device) {
-    if (mStopped || mDevice) return;
-    mDevice = videoFrameAdapter::retainDevice(device);
+void playbackSession::startPlayback(void *device, int framesInFlight) {
+    if (mStopped || mStarted) return;
+    if (mBackend != decoderBackend::painter) {
+        if (!device) return renderFailed(QStringLiteral("无法获取视频渲染设备"));
+        mDevice = videoFrameAdapter::retainDevice(device, mBackend);
+    }
+    mStarted = true;
+    mRetainedSurfaces = usesD3d12(mBackend) ? framesInFlight : 0;
     start();
 }
 
@@ -109,7 +122,10 @@ void playbackSession::renderFailed(const QString &error) {
         mRenderError = error;
     }
     stop();
-    if (!mDevice) emit result(error);
+    if (!mStarted) {
+        qWarning().noquote() << backendLabel(mBackend) << error;
+        emit result(error, true);
+    }
 }
 
 void playbackSession::setPaused(bool value) {
@@ -128,11 +144,20 @@ void playbackSession::seekTo(qint64 milliseconds) {
     publishSubtitle({});
 }
 
+void playbackSession::setPainterSize(QSize size) {
+    if (size.isEmpty()) return;
+    QMutexLocker lock(&mMutex);
+    if (size == mPainterSize) return;
+    mPainterSize = size;
+    mPresentationPending.fetchAndOrRelease(painterSizeChanged);
+    mWake.wakeAll();
+}
+
 void playbackSession::selectAudioTrack(int streamIndex) {
     if (streamIndex < 0) return;
     QMutexLocker lock(&mMutex);
     mRequestedAudioTrack = streamIndex;
-    mTrackChangePending.storeRelease(true);
+    mPresentationPending.fetchAndOrRelease(tracksChanged);
     mWake.wakeAll();
 }
 
@@ -140,11 +165,16 @@ void playbackSession::selectSubtitleTrack(int streamIndex) {
     if (!mSubtitles.selectTrack(streamIndex)) return;
     publishSubtitle({});
     QMutexLocker lock(&mMutex);
-    mTrackChangePending.storeRelease(true);
+    mPresentationPending.fetchAndOrRelease(tracksChanged);
     mWake.wakeAll();
 }
 
+thumbnailReader &playbackSession::thumbnails() {
+    return mThumbnails;
+}
+
 void playbackSession::stop() {
+    mThumbnails.stop();
     mSubtitles.cancel();
     QMutexLocker guard(&mMutex);
     mStopped = true;
@@ -186,13 +216,23 @@ void playbackSession::run() {
     catch (const QString &error) { status = error; }
     catch (const std::exception &e) { status = QString::fromUtf8(e.what()); }
     mSubtitles.cancel();
+    mThumbnails.stop();
     mSubtitles.wait();
+    mThumbnails.wait();
+    bool failed = false;
     {
         QMutexLocker lock(&mMutex);
         if (!mRenderError.isEmpty()) status = mRenderError;
         else if (mStopped) status = QStringLiteral("已停止");
+        failed = !mRenderError.isEmpty() || (!mStopped && !mReachedEnd);
     }
-    emit result(status);
+    if (failed) {
+        const auto reason = videoFrameAdapter::deviceFailure(mDevice.data(), mBackend);
+        if (!reason.isEmpty()) status += QStringLiteral(" · ") + reason;
+        qWarning().noquote() << backendLabel(mBackend) << "position(ms)" << positionMs()
+                             << "frames" << presentedFrames() << status;
+    }
+    emit result(status, failed);
 }
 
 void playbackSession::play() {
@@ -206,10 +246,13 @@ void playbackSession::play() {
     file.open(media.input, mPath);
     check(avformat_open_input(&media.input, mPath.toUtf8().constData(), nullptr, nullptr), "打开视频失败");
     check(avformat_find_stream_info(media.input, nullptr), "读取媒体信息失败");
-    const AVCodec *decoder = nullptr;
-    int index = av_find_best_stream(media.input, AVMEDIA_TYPE_VIDEO, -1, -1, &decoder, 0);
+    const AVCodec *preferred = nullptr;
+    const int index = av_find_best_stream(media.input, AVMEDIA_TYPE_VIDEO, -1, -1, &preferred, 0);
+    if (index == AVERROR_DECODER_NOT_FOUND)
+        throw playerError(QStringLiteral("当前版本没有可用的解码器来播放此视频"));
     check(index, "找不到视频流");
     AVStream *stream = media.input->streams[index];
+    const auto *decoder = videoFrameAdapter::selectDecoder(mBackend, *preferred);
     media.codec = avcodec_alloc_context3(decoder);
     if (!media.codec) throw playerError(QStringLiteral("无法分配音视频缓冲区"));
     check(avcodec_parameters_to_context(media.codec, stream->codecpar), "初始化视频参数失败");
@@ -217,10 +260,11 @@ void playbackSession::play() {
     media.codec->pkt_timebase = stream->time_base;
     // 让解码输出携带输入包所属的定位序号，不能根据出帧时刻反推。
     media.codec->flags |= AV_CODEC_FLAG_COPY_OPAQUE;
-    media.codec->thread_count = 1;
-    // 队列之外还需容纳生产中、呈现中及暂停重绘保留的帧。
-    media.codec->extra_hw_frames = videoFrameQueue::capacity + 3;
-    check(avcodec_open2(media.codec, decoder, nullptr), "打开硬件解码器失败");
+    media.codec->thread_count = usesSoftwareDecoder(mBackend) ? 0 : 1;
+    // D3D12 还要保留 Qt 已提交、GPU 尚未读取完的帧。
+    if (!usesSoftwareDecoder(mBackend))
+        media.codec->extra_hw_frames = videoFrameQueue::capacity + 3 + mRetainedSurfaces;
+    check(avcodec_open2(media.codec, decoder, nullptr), "打开视频解码器失败");
     media.frame = av_frame_alloc();
     if (!media.frame) throw playerError(QStringLiteral("无法分配音视频缓冲区"));
 
@@ -254,6 +298,7 @@ void playbackSession::play() {
         // A user seek made while opening takes priority over the saved bookmark.
         if (mGeneration == 0) { mExchange.invalidate(++mGeneration); mPendingSeek = qMin(mStartPositionMs, duration - 1); }
     }
+    if (seekable) mThumbnails.configure(index, videoStartMs, videoDuration);
     emit timelineReady(duration, seekable && duration > 0);
     emit audioTracksReady(audioTracks, audioIndex);
     int defaultSubtitleTrack;
@@ -323,6 +368,7 @@ void playbackSession::play() {
     videoDecoder producer(*media.input, *media.codec, index,
         mMutex, mWake, mStopped, mPendingSeek, frames);
     bool queueEnded = false;
+    bool receivedFrame = false;
     qint64 discardBefore = AV_NOPTS_VALUE;
     qint64 nextPosition = 0;
     auto deadline = QDeadlineTimer::current(Qt::PreciseTimer);
@@ -357,14 +403,7 @@ void playbackSession::play() {
         shownSubtitle = subtitle;
         queueSubtitle(subtitle, revision, generation);
     };
-    auto applyTrackChange = [&] {
-        int requested;
-        {
-            QMutexLocker lock(&mMutex);
-            requested = mRequestedAudioTrack;
-            mRequestedAudioTrack = -1;
-            mTrackChangePending.storeRelease(false);
-        }
+    auto applyTrackChange = [&](int requested) {
         if (audioIndex == requested || !audioDurations.contains(requested)) return;
         audioIndex = requested;
         alignAudio = true;
@@ -375,20 +414,36 @@ void playbackSession::play() {
             prepareAudio(absoluteMs);
         }
     };
+    QSize painterSize;
     auto refreshPresentation = [&] {
-        const bool trackChanged = mTrackChangePending.loadAcquire();
-        if (trackChanged) applyTrackChange();
-        refreshSubtitle(trackChanged);
+        int changes = 0;
+        int requested = -1;
+        if (mPresentationPending.loadAcquire()) {
+            QMutexLocker lock(&mMutex);
+            changes = mPresentationPending.fetchAndStoreOrdered(0);
+            painterSize = mPainterSize;
+            requested = mRequestedAudioTrack;
+            mRequestedAudioTrack = -1;
+        }
+        if (changes & tracksChanged) applyTrackChange(requested);
+        refreshSubtitle(changes & tracksChanged);
+        // 播放中由下一帧应用尺寸。暂停或音频收尾时只重画当前帧，不推进时钟。
+        if ((changes & painterSizeChanged) && (mPaused || mScrubbing || queueEnded)
+            && !mStopped && mPendingSeek < 0) {
+            auto resized = adapter.resizePainterFrame(painterSize, mGeneration.loadAcquire());
+            if (!resized.image.isNull()) mExchange.publish(std::move(resized));
+        }
     };
     auto receive = [&] {
         while (!mStopped && mPendingSeek < 0) {
             const auto generation = mGeneration.loadAcquire();
             refreshPresentation();
-            int ret = frames.receive(*media.frame, mTrackChangePending, subtitleWaitDeadline());
+            int ret = frames.receive(*media.frame, mPresentationPending, subtitleWaitDeadline());
             if (ret == AVERROR_EOF) { queueEnded = true; return; }
             if (ret == AVERROR(EAGAIN)) return;
             check(ret, "读取解码帧失败");
             AVFrame &f = *media.frame;
+            receivedFrame = true;
             auto pts = f.best_effort_timestamp;
             if (origin == AV_NOPTS_VALUE && pts != AV_NOPTS_VALUE) origin = pts;
             if (discardBefore != AV_NOPTS_VALUE && pts != AV_NOPTS_VALUE && pts < discardBefore) {
@@ -396,13 +451,14 @@ void playbackSession::play() {
                 continue;
             }
             discardBefore = AV_NOPTS_VALUE;
-            if (!adapter.accepts(f)) throw playerError(QStringLiteral("未收到所选设备的硬件帧"));
+            if (!adapter.accepts(f)) throw playerError(QStringLiteral("未收到所选解码器的视频帧"));
             if (f.color_trc == AVCOL_TRC_SMPTE2084 || f.color_trc == AVCOL_TRC_ARIB_STD_B67)
                 throw playerError(QStringLiteral("当前版本支持 SDR 视频，尚未实现 HDR 显示"));
             auto sar = f.sample_aspect_ratio;
             double ratio = double(f.width) / f.height * (sar.num > 0 && sar.den > 0 ? av_q2d(sar) : 1.);
-            const auto inputFormat =
-                reinterpret_cast<const AVHWFramesContext *>(f.hw_frames_ctx->data)->sw_format;
+            const auto inputFormat = f.hw_frames_ctx
+                ? reinterpret_cast<const AVHWFramesContext *>(f.hw_frames_ctx->data)->sw_format
+                : AVPixelFormat(f.format);
             const auto color = qMakePair(inputFormat, qMakePair(f.colorspace, f.color_range));
             if (width != f.width || height != f.height || ratio != aspect || color != previousColor) {
                 emit picture(f.width, f.height, ratio, sourceColorLabel(inputFormat, f.colorspace, f.color_range));
@@ -443,7 +499,7 @@ void playbackSession::play() {
                     }
                 }
                 while (!deadline.hasExpired() && playing()) {
-                    if (!mTrackChangePending)
+                    if (!mPresentationPending)
                         mWake.wait(&mMutex, qMin(deadline, QDeadlineTimer(60, Qt::PreciseTimer)));
                     lock.unlock();
                     refreshPresentation();
@@ -459,7 +515,7 @@ void playbackSession::play() {
                 if (audio) audio->pause(true);
                 QMutexLocker lock(&mMutex);
                 while (!mStopped && (mScrubbing || mPaused) && mPendingSeek < 0) {
-                    if (!mTrackChangePending) mWake.wait(&mMutex, subtitleWaitDeadline());
+                    if (!mPresentationPending) mWake.wait(&mMutex, subtitleWaitDeadline());
                     lock.unlock();
                     refreshPresentation();
                     lock.relock();
@@ -476,7 +532,7 @@ void playbackSession::play() {
             }
             catchUp.invalidate();
             width = f.width; height = f.height; aspect = ratio; lastPts = pts;
-            const auto outcome = mExchange.publish(adapter.prepare(f, 1.0 / interval, generation));
+            const auto outcome = mExchange.publish(adapter.prepare(f, 1.0 / interval, generation, painterSize));
             if (outcome == videoFrameExchange::result::cancelled || mStopped ||
                 generation != mGeneration.loadAcquire()) return;
             shownAbsoluteMs = absoluteMs;
@@ -535,6 +591,7 @@ void playbackSession::play() {
         receive();
         if (mStopped || mPendingSeek >= 0) continue;
         if (!queueEnded) continue;
+        if (!receivedFrame) throw playerError(QStringLiteral("未能解码任何视频帧，文件可能已损坏或当前方案不支持此格式"));
         // Let the device consume remaining PCM, including a longer audio tail.
         const qint64 originMs = origin == AV_NOPTS_VALUE ? 0 : av_rescale_q(origin, timeBase, msBase);
         if (alignAudio && !mFullSpeed && !mStopped && mPendingSeek < 0 && audioIndex >= 0) {

@@ -32,7 +32,7 @@ signals:
     /// 首帧已呈现，通知主页登记最近播放。
     void playbackStarted();
     /// 会话结束后返回主页并报告结果。
-    void playbackEnded(const QString &message);
+    void playbackEnded(const QString &message, bool failed);
     /// 用户请求返回首页。
     void backRequested();
     /// 用户请求为另一文件新建会话。

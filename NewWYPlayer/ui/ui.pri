@@ -14,6 +14,8 @@ SOURCES += \
     $$PWD/titleBarWidget.cpp \
     $$PWD/videoFileSelection.cpp \
     $$PWD/videoSurfaceWidget.cpp \
+    $$PWD/rhiVideoWidget.cpp \
+    $$PWD/painterVideoWidget.cpp \
     $$PWD/playbackInfoWidget.cpp \
     $$PWD/subtitleWidget.cpp \
     $$PWD/playbackControlsWidget.cpp
@@ -30,6 +32,8 @@ HEADERS += \
     $$PWD/titleBarWidget.h \
     $$PWD/videoFileSelection.h \
     $$PWD/videoSurfaceWidget.h \
+    $$PWD/rhiVideoWidget.h \
+    $$PWD/painterVideoWidget.h \
     $$PWD/playbackInfoWidget.h \
     $$PWD/subtitleWidget.h \
     $$PWD/playbackControlsWidget.h
@@ -42,12 +46,18 @@ FORMS += \
     $$PWD/forms/playbackSettingsDialog.ui \
     $$PWD/forms/titleBarWidget.ui \
     $$PWD/forms/videoSurfaceWidget.ui \
+    $$PWD/forms/painterSurface.ui \
     $$PWD/forms/playbackInfoWidget.ui \
     $$PWD/forms/subtitleWidget.ui \
     $$PWD/forms/playbackControlsWidget.ui
 
 HEADERS += $$PWD/timelineSlider.h
 SOURCES += $$PWD/timelineSlider.cpp
+HEADERS += $$PWD/timelinePreviewWidget.h
+SOURCES += $$PWD/timelinePreviewWidget.cpp
+FORMS += $$PWD/forms/timelinePreviewWidget.ui
+
+win32: RC_ICONS = $$PWD/resources/icons/WYPlayer.ico
 
 RESOURCES += \
     $$PWD/resources/designer.qrc \

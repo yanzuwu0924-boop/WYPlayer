@@ -16,7 +16,6 @@ playbackPageWidget::playbackPageWidget(QWidget *parent)
     mUi->subtitleLayer->raise();
     mUi->videoInfo->raise();
     mUi->controls->raise();
-    mUi->timelinePreview->setAttribute(Qt::WA_TransparentForMouseEvents);
     mUi->timelinePreview->raise();
     mUi->controls->setTimelinePreview(mUi->timelinePreview);
     connect(mUi->controls, &playbackControlsWidget::fillChanged, this, [this](bool fill) {
@@ -150,9 +149,12 @@ void playbackPageWidget::bindSession(playbackSession &session) {
         revealControls();
     });
     mUi->videoSurface->bindSession(session);
-    mUi->videoInfo->setDecoder(session.backend() == decoderBackend::dxva2
-        ? QStringLiteral("DXVA2 / D3D9 / D3D11") : QStringLiteral("D3D11VA / D3D11"));
+    mUi->videoInfo->setDecoder(backendLabel(session.backend()));
     auto *controls = mUi->controls;
+    connect(mUi->timelinePreview, &timelinePreviewWidget::thumbnailRequested,
+            &session.thumbnails(), &thumbnailReader::request);
+    connect(&session.thumbnails(), &thumbnailReader::ready, mUi->timelinePreview,
+            &timelinePreviewWidget::setThumbnail, Qt::QueuedConnection);
     connect(controls, &playbackControlsWidget::pauseToggled, &session, &playbackSession::setPaused);
     connect(controls, &playbackControlsWidget::scrubbingChanged, &session, &playbackSession::setScrubbing);
     connect(controls, &playbackControlsWidget::seekRequested, &session, &playbackSession::seekTo);

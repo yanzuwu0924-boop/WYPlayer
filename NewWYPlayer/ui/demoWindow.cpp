@@ -10,6 +10,7 @@
 #include <QDropEvent>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QMessageBox>
 #include <exception>
 
 namespace {
@@ -69,18 +70,19 @@ bool demoWindow::openFile(const QString &path) {
     try {
         player = mSessions.open(absolutePath);
     } catch (const std::exception &error) {
-        showNotice(tr("无法打开视频：%1").arg(QString::fromUtf8(error.what())));
+        showPlaybackError(absolutePath, QString::fromUtf8(error.what()));
         return false;
     }
 
     if (!player)
         return false;
 
-    connect(player, &playbackWindow::playbackEnded, this, [this, player](const QString &message) {
+    connect(player, &playbackWindow::playbackEnded, this, [this, player, absolutePath](const QString &message, bool failed) {
         if (mSessions.activeWindow() != player) return;
         showHome();
-        showNotice(message);
-    });
+        if (failed) showPlaybackError(absolutePath, message);
+        else showNotice(message);
+    }, Qt::QueuedConnection);
     connect(player, &playbackWindow::playbackStarted, this, [this, player, absolutePath] {
         if (mSessions.activeWindow() != player) return;
         mLastFile = absolutePath;
@@ -135,6 +137,18 @@ void demoWindow::showNotice(const QString &message) {
         player->setNotice(message);
     else
         mUi->home->setNotice(message);
+}
+
+void demoWindow::showPlaybackError(const QString &path, const QString &reason) {
+    QWidget *parent = mSessions.activeWindow();
+    auto *message = new QMessageBox(parent ? parent : this);
+    message->setAttribute(Qt::WA_DeleteOnClose);
+    message->setWindowTitle(tr("无法播放视频"));
+    message->setTextFormat(Qt::PlainText);
+    message->setText(QFileInfo(path).fileName());
+    message->setInformativeText(reason);
+    message->addButton(tr("确定"), QMessageBox::AcceptRole);
+    message->open();
 }
 
 void demoWindow::closeEvent(QCloseEvent *event) {

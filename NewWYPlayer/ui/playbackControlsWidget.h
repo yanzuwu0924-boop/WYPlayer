@@ -8,7 +8,7 @@
 #include <QScopedPointer>
 #include <QList>
 
-class QLabel;
+class timelinePreviewWidget;
 class QSettings;
 namespace Ui { class playbackControlsWidget; }
 
@@ -38,7 +38,7 @@ public:
     bool isPointerOver() const;
 
     /// 绑定播放页上的时间浮层，使提示可以显示在控制栏上方。
-    void setTimelinePreview(QLabel *preview);
+    void setTimelinePreview(timelinePreviewWidget *preview);
     /// 应用本次媒体的时长和定位能力。
     void setTimeline(qint64 duration, bool seekable);
     /// 根据已呈现帧更新进度，拖动时由用户控制。
@@ -89,7 +89,7 @@ private:
     void showTimelinePreview(qreal x);
 
     QScopedPointer<Ui::playbackControlsWidget> mUi;
-    QPointer<QLabel> mPreview;
+    QPointer<timelinePreviewWidget> mPreview;
     qint64 mDuration = 0;
     int mVolumeBeforeMute = 70;
 };

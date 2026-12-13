@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ui version="4.0">
-  <class>videoSurfaceWidget</class>
-  <widget class="QWidget" name="videoSurfaceWidget">
-  </widget>
-  <resources/>
-  <connections/>
+ <class>videoSurfaceWidget</class>
+ <widget class="QWidget" name="videoSurfaceWidget">
+  <layout class="QVBoxLayout" name="surfaceLayout">
+   <property name="spacing"><number>0</number></property>
+   <property name="leftMargin"><number>0</number></property>
+   <property name="topMargin"><number>0</number></property>
+   <property name="rightMargin"><number>0</number></property>
+   <property name="bottomMargin"><number>0</number></property>
+   <item><widget class="rhiVideoWidget" name="display"/></item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>rhiVideoWidget</class>
+   <extends>QWidget</extends>
+   <header>rhiVideoWidget.h</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
 </ui>

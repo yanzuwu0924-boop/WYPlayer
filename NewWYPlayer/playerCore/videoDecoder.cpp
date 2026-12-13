@@ -19,9 +19,11 @@ void resolveColor(AVFrame &f, const AVCodecContext &codec, const AVCodecParamete
 
 void checkDecode(int result) {
     if (result >= 0) return;
+    if (result == AVERROR_INVALIDDATA)
+        throw playerError(QStringLiteral("无法解码视频，数据可能已损坏或当前方案不支持该格式。"));
     char text[AV_ERROR_MAX_STRING_SIZE]{};
     av_strerror(result, text, sizeof(text));
-    throw playerError(QStringLiteral("视频生产线程解码失败 · ") + QString::fromUtf8(text));
+    throw playerError(QStringLiteral("视频解码失败 · ") + QString::fromUtf8(text));
 }
 }
 

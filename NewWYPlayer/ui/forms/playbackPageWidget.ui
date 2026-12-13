@@ -165,10 +165,8 @@
     </layout>
    </item>
   </layout>
-  <widget class="QLabel" name="timelinePreview">
+  <widget class="timelinePreviewWidget" name="timelinePreview">
    <property name="visible"><bool>false</bool></property>
-   <property name="textFormat"><enum>Qt::PlainText</enum></property>
-   <property name="alignment"><set>Qt::AlignCenter</set></property>
   </widget>
   <action name="actionFullSpeed">
    <property name="checkable">
@@ -188,6 +186,11 @@
   </action>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>timelinePreviewWidget</class>
+   <extends>QFrame</extends>
+   <header>timelinePreviewWidget.h</header>
+  </customwidget>
   <customwidget>
    <class>videoSurfaceWidget</class>
    <extends>QWidget</extends>

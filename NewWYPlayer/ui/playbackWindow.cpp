@@ -5,7 +5,6 @@
 #include "videoFileSelection.h"
 
 #include "playbackSession.h"
-#include "playerError.h"
 #include <QCryptographicHash>
 #include <QDropEvent>
 #include <QFileDialog>
@@ -21,9 +20,7 @@ playbackWindow::playbackWindow(const QString &path)
     mUi->titleBar->setCurrentFile(mFilePath);
     mUi->playback->restorePreferences(mSettings);
     applyPlayerTheme(this);
-    const auto backend = static_cast<decoderBackend>(mSettings.value("playback/decoderBackend", int(decoderBackend::dxva2)).toInt());
-    if (backend != decoderBackend::dxva2 && backend != decoderBackend::d3d11va)
-        throw playerError(QStringLiteral("请在设置中选择 D3D11VA 或 DXVA2"));
+    const auto backend = savedBackend(mSettings.value("playback/decoderBackend", int(decoderBackend::dxva2)).toInt());
     mPositionKey = "playbackPositions/" + QString::fromLatin1(QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha256).toHex());
     mCore.reset(new playbackSession(path, backend,
         mSettings.value("playback/fullSpeed", false).toBool(), mSettings.value(mPositionKey, 0).toLongLong()));
@@ -32,8 +29,8 @@ playbackWindow::playbackWindow(const QString &path)
     mUi->playback->bindSession(*mCore);
     connect(mCore.get(), &playbackSession::startedPlayback, this, &playbackWindow::playbackStarted);
     connect(mCore.get(), &playbackSession::timelineReady, this, [this](qint64, bool seekable) { mSeekable = seekable; });
-    connect(mCore.get(), &playbackSession::result, this, [this](const QString &message) {
-        if (!mClosing) emit playbackEnded(message);
+    connect(mCore.get(), &playbackSession::result, this, [this](const QString &message, bool failed) {
+        if (!mClosing) emit playbackEnded(message, failed);
     });
     connect(mCore.get(), &QThread::finished, this, [this] {
         if (mClosing) emit shutdownReady();

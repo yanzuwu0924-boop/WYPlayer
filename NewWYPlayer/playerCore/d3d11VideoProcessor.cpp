@@ -51,12 +51,12 @@ d3d11VideoProcessor::d3d11VideoProcessor(void *device) : mData(new resources) {
 
 d3d11VideoProcessor::~d3d11VideoProcessor() = default;
 
-void d3d11VideoProcessor::draw(const videoFrame &frame, quint64 target) {
+void d3d11VideoProcessor::draw(const videoFrame &frame, const videoRenderTarget &target) {
     auto &r = *mData;
     auto &f = *frame.surface;
     auto *source = frame.shared ? static_cast<ID3D11Texture2D *>(dxvaBridge::texture(*frame.shared))
                                 : reinterpret_cast<ID3D11Texture2D *>(f.data[0]);
-    auto *color = reinterpret_cast<ID3D11Texture2D *>(target);
+    auto *color = reinterpret_cast<ID3D11Texture2D *>(target.texture);
     if (!source || !color) throw QStringLiteral("缺少原生纹理");
     const QSize size(f.width, f.height);
     // 格式切换或换源时重建视图，避免缓存动态视频流的旧纹理。
