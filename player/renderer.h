@@ -7,17 +7,17 @@ extern "C" {
 #include <libavutil/hwcontext.h>
 }
 
-/// 播放器支持的硬件解码后端，每个后端使用与其兼容的渲染路径。
-enum class decoderBackend { d3d11, dxva2, cuda, d3d12 };
+/// 播放器支持的软硬件解码后端，每个后端对应独立的渲染路径。
+enum class decoderBackend { d3d11, dxva2, cuda, d3d12, software };
 
-/// 播放线程使用的硬件帧渲染接口，每次播放独立创建。
+/// 播放线程使用的帧渲染接口，具体渲染器分别接收硬件帧或软件帧。
 class videoRenderer {
 public:
     /// 允许通过渲染接口释放具体后端的资源。
     virtual ~videoRenderer();
     /// 返回传给 FFmpeg 的硬件设备标识，空值表示使用默认设备。
     virtual QByteArray deviceName() const;
-    /// 将指定的硬件解码帧呈现到目标窗口。
+    /// 将指定的解码帧呈现到目标窗口，由具体渲染器校验帧类型。
     virtual void present(const AVFrame &frame) = 0;
 };
 

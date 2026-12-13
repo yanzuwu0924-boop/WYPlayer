@@ -2,7 +2,7 @@
 
 #include <QIcon>
 #include <QWidget>
-#include <memory>
+#include <QScopedPointer>
 
 namespace Ui { class titleBarWidget; }
 namespace QWK { class WidgetWindowAgent; }
@@ -17,8 +17,16 @@ public:
     ~titleBarWidget() override;
     /// 为所属主窗口注册标题栏，并连接窗口操作。
     void attachToWindow(QWidget *host);
+    /// 更新文件名，并按是否有文件显示返回按钮。
+    void setCurrentFile(const QString &path);
+
+signals:
+    /// 用户点击返回按钮，请求回到首页。
+    void backRequested();
 
 protected:
+    /// 将落在标题文字或空白处的左键拖动交给窗口系统。
+    void mousePressEvent(QMouseEvent *event) override;
     /// 主窗口状态改变时更新“最大化”或“还原”的显示。
     bool eventFilter(QObject *watched, QEvent *event) override;
 
@@ -26,8 +34,8 @@ private:
     /// 更新最大化按钮的图标与无障碍名称。
     void setMaximized(bool maximized);
 
-    std::unique_ptr<Ui::titleBarWidget> mUi;
-    std::unique_ptr<QWK::WidgetWindowAgent> mAgent;
+    QScopedPointer<Ui::titleBarWidget> mUi;
+    QScopedPointer<QWK::WidgetWindowAgent> mAgent;
     QIcon mMaximizeIcon;
     QIcon mRestoreIcon;
 };

@@ -2,12 +2,12 @@
 <ui version="4.0">
   <class>playbackInfoWidget</class>
   <widget class="QWidget" name="playbackInfoWidget">
-    <layout class="QVBoxLayout" name="infoOverlayLayout">
+    <layout class="QGridLayout" name="panelLayout">
       <property name="leftMargin">
-        <number>16</number>
+        <number>0</number>
       </property>
       <property name="topMargin">
-        <number>16</number>
+        <number>0</number>
       </property>
       <property name="rightMargin">
         <number>0</number>
@@ -18,13 +18,8 @@
       <property name="spacing">
         <number>0</number>
       </property>
-      <item>
+      <item row="0" column="0">
         <widget class="QFrame" name="infoPanel">
-          <property name="styleSheet">
-          <string>QFrame#infoPanel {background:#141f2b;border:1px solid #30404f;border-radius:8px;}
-QLabel {background:transparent;color:#d6e3ed;}
-QLabel#heading {color:#f1f7fb;font-weight:700;}</string>
-          </property>
           <layout class="QGridLayout" name="infoLayout">
             <property name="leftMargin">
               <number>12</number>
@@ -58,21 +53,21 @@ QLabel#heading {color:#f1f7fb;font-weight:700;}</string>
             <item row="1" column="1">
               <widget class="QLabel" name="resolutionValue">
                 <property name="text">
-                  <string>3840 × 2160</string>
+                  <string>—</string>
                 </property>
               </widget>
             </item>
             <item row="2" column="0">
               <widget class="QLabel" name="decoderKey">
                 <property name="text">
-                  <string>解码方式</string>
+                  <string>解码与渲染</string>
                 </property>
               </widget>
             </item>
             <item row="2" column="1">
               <widget class="QLabel" name="decoderValue">
                 <property name="text">
-                  <string>D3D11VA</string>
+                  <string>—</string>
                 </property>
               </widget>
             </item>
@@ -86,7 +81,7 @@ QLabel#heading {color:#f1f7fb;font-weight:700;}</string>
             <item row="3" column="1">
               <widget class="QLabel" name="colorValue">
                 <property name="text">
-                  <string>10-bit · BT.709</string>
+                  <string>—</string>
                 </property>
               </widget>
             </item>
@@ -100,7 +95,7 @@ QLabel#heading {color:#f1f7fb;font-weight:700;}</string>
             <item row="4" column="1">
               <widget class="QLabel" name="fpsValue">
                 <property name="text">
-                  <string>60.0 FPS</string>
+                  <string>—</string>
                 </property>
               </widget>
             </item>
@@ -114,7 +109,7 @@ QLabel#heading {color:#f1f7fb;font-weight:700;}</string>
             <item row="5" column="1">
               <widget class="QLabel" name="readValue">
                 <property name="text">
-                  <string>86.5 MB/s</string>
+                  <string>—</string>
                 </property>
               </widget>
             </item>

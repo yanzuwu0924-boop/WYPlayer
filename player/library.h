@@ -4,12 +4,12 @@
 #include <QWidget>
 
 class QLabel;
+class homePage;
 class QPushButton;
 class QSettings;
 class QStackedWidget;
-class QTreeWidget;
 
-/// 管理首页、最近播放记录、主题和 QWindowKit 标题栏。
+/// 协调应用标题栏、首页与播放页面切换，并管理最近播放数据及主题偏好。
 class mediaLibrary final : public QWidget {
     Q_OBJECT
 public:
@@ -25,8 +25,8 @@ public:
     void finishVideo();
     /// 根据当前主题更新播放器的配色和控件样式。
     void applyTheme();
-    /// 向 QWindowKit 注册标题栏、系统按钮和可交互区域。
-    void installWindowFrame();
+    /// 返回标题栏，供主窗口注册窗口装饰与系统按钮。
+    QWidget *titleBar() const;
 
 signals:
     /// 通知主窗口播放指定路径的文件。
@@ -48,14 +48,11 @@ private:
     QWidget *mVideo;
     QWidget *mHeader;
     QStackedWidget *mStack;
-    QWidget *mHome;
+    homePage *mHome;
     QPushButton *mTheme;
     QPushButton *mHistoryButton;
     QPushButton *mOpenButton;
-    QPushButton *mLastFile;
     QLabel *mFileName;
-    QLabel *mEmptyHistory;
-    QTreeWidget *mHistory;
     QStringList mRecent;
     QString mCurrent;
     bool mDark;

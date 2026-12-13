@@ -4,6 +4,7 @@
 #include <QSettings>
 #include <QTimer>
 #include <QWidget>
+#include <memory>
 
 class mediaLibrary;
 class playbackSession;
@@ -12,12 +13,16 @@ class timelineSlider;
 class QCheckBox;
 class QComboBox;
 class QDialog;
-class QGridLayout;
+class QVBoxLayout;
+class playbackPage;
+class playbackSettings;
 class QLabel;
 class QLineEdit;
 class QPushButton;
 class QShortcut;
 class QSlider;
+class subtitleChannel;
+class subtitleOverlay;
 
 /// 播放器主窗口，协调选片、播放会话、设置和全屏控制栏。
 class playerWindow final : public QWidget {
@@ -40,6 +45,18 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
+    /// 根据媒体轨道重建字幕菜单，并同步记忆的选择。
+    void setupSubtitleTracks();
+    /// 切换字幕轨并保存此文件的选择；-1 关闭。
+    void selectSubtitle(int streamIndex);
+    /// 同步独立字幕层与实际视频矩形、全屏及最小化状态。
+    void updateSubtitleOverlay();
+    /// 恢复解码配对、倍速、音量、全速模式及画面比例。
+    void restorePreferences();
+    /// 根据规范路径及文件指纹查找续播位置，忽略已替换文件的旧记录。
+    qint64 loadPlaybackPosition(const QString &file);
+    /// 保存当前已呈现位置；自然播完则删除该视频的断点。
+    void savePlaybackPosition();
     /// 刷新播放统计浮层，并在播放画面上方定位；隐藏时不占布局空间。
     void updateDebugOverlay();
     /// 在普通窗口边缘给 QWindowKit 留出原生命中区域。
@@ -48,8 +65,6 @@ private:
     void showNotice(const QString &message);
     /// 显示并激活播放设置窗口。
     void openSettings();
-    /// 将全屏控制栏定位到画面底部。
-    void positionFullscreenPanel();
     /// 显示全屏控制栏和鼠标，并重新开始计算静止时间。
     void revealFullscreenControls();
     /// 判断指针下的原生窗口是否属于播放画面或控制栏。
@@ -73,6 +88,8 @@ private:
     /// 创建播放设置控件并连接配置与状态显示。
     void setupSettings();
     QSettings mSettings;
+    playbackPage *mPlaybackPage;
+    playbackSettings *mSettingsView;
     videoScreen *mScreen;
     QLineEdit *mPath;
     QComboBox *mDecoder;
@@ -87,6 +104,10 @@ private:
     QLabel *mResolution;
     QLabel *mColor;
     QTimer mFpsTimer;
+    QTimer mPositionSaveTimer;
+    QString mPositionKey;
+    qint64 mMediaSize = 0, mMediaModified = 0;
+    bool mSeekable = false;
     timelineSlider *mTimeline;
     QLabel *mTime;
     qint64 mDuration = 0;
@@ -102,7 +123,7 @@ private:
     QSlider *mVolume;
     QWidget *mPanel;
     QWidget *mTransport;
-    QGridLayout *mPlayerLayout = nullptr;
+    QVBoxLayout *mPlayerLayout = nullptr;
     QTimer mCursorTimer;
     QElapsedTimer mPointerIdle;
     QPoint mLastPointer;
@@ -116,4 +137,10 @@ private:
     QDialog *mSettingsDialog;
     QString mCurrentFile;
     QString mNextFile;
+    QComboBox *mSubtitleChoice = nullptr;
+    QPushButton *mSubtitleButton = nullptr;
+    subtitleOverlay *mSubtitleOverlay = nullptr;
+    std::shared_ptr<subtitleChannel> mSubtitleChannel;
+    QTimer mSubtitleTimer;
+    QString mSubtitleKey;
 };

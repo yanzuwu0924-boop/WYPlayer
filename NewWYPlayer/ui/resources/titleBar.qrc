@@ -1,5 +1,6 @@
 <RCC>
   <qresource prefix="/titlebar">
+    <file alias="back.svg">icons/back.svg</file>
     <file alias="minimize.svg">icons/minimize.svg</file>
     <file alias="maximize.svg">icons/maximize.svg</file>
     <file alias="restore.svg">icons/restore.svg</file>

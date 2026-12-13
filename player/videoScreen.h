@@ -22,6 +22,8 @@ public:
     void hidePointer(bool hidden);
     /// 销毁当前视频容器及其原生渲染窗口。
     void clear();
+    /// 返回原生视频画面在屏幕上的逻辑矩形，供独立字幕层定位。
+    QRect videoRect() const;
 
 protected:
     /// 随容器尺寸变化重新布局视频窗口。

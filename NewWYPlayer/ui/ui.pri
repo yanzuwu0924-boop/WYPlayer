@@ -1,35 +1,57 @@
-lessThan(QT_MAJOR_VERSION, 6): error("The bundled QWindowKit requires Qt 6. Select Desktop Qt 6.9.0 MSVC2022 64bit.")
-QT += widgets
+!versionAtLeast(QT_VERSION, 6.9.0): error("Select Desktop Qt 6.9.0 MSVC2022 64bit.")
+QT += widgets gui-private
 INCLUDEPATH += $$PWD
 
 SOURCES += \
     $$PWD/demoWindow.cpp \
+    $$PWD/homeBannerWidget.cpp \
+    $$PWD/homePageWidget.cpp \
+    $$PWD/playbackPageWidget.cpp \
+    $$PWD/playbackSessionManager.cpp \
+    $$PWD/playbackWindow.cpp \
+    $$PWD/playbackSettingsDialog.cpp \
+    $$PWD/playerTheme.cpp \
     $$PWD/titleBarWidget.cpp \
+    $$PWD/videoFileSelection.cpp \
     $$PWD/videoSurfaceWidget.cpp \
     $$PWD/playbackInfoWidget.cpp \
-    $$PWD/subtitlePlaceholderWidget.cpp \
-    $$PWD/playbackControlsWidget.cpp \
-    $$PWD/previewSettingsWidget.cpp
+    $$PWD/subtitleWidget.cpp \
+    $$PWD/playbackControlsWidget.cpp
 
 HEADERS += \
     $$PWD/demoWindow.h \
+    $$PWD/homeBannerWidget.h \
+    $$PWD/homePageWidget.h \
+    $$PWD/playbackPageWidget.h \
+    $$PWD/playbackSessionManager.h \
+    $$PWD/playbackWindow.h \
+    $$PWD/playbackSettingsDialog.h \
+    $$PWD/playerTheme.h \
     $$PWD/titleBarWidget.h \
+    $$PWD/videoFileSelection.h \
     $$PWD/videoSurfaceWidget.h \
     $$PWD/playbackInfoWidget.h \
-    $$PWD/subtitlePlaceholderWidget.h \
-    $$PWD/playbackControlsWidget.h \
-    $$PWD/previewSettingsWidget.h
+    $$PWD/subtitleWidget.h \
+    $$PWD/playbackControlsWidget.h
 
 FORMS += \
     $$PWD/forms/demoWindow.ui \
+    $$PWD/forms/homePageWidget.ui \
+    $$PWD/forms/playbackPageWidget.ui \
+    $$PWD/forms/playbackWindow.ui \
+    $$PWD/forms/playbackSettingsDialog.ui \
     $$PWD/forms/titleBarWidget.ui \
     $$PWD/forms/videoSurfaceWidget.ui \
     $$PWD/forms/playbackInfoWidget.ui \
-    $$PWD/forms/subtitlePlaceholderWidget.ui \
-    $$PWD/forms/playbackControlsWidget.ui \
-    $$PWD/forms/previewSettingsWidget.ui
+    $$PWD/forms/subtitleWidget.ui \
+    $$PWD/forms/playbackControlsWidget.ui
+
+HEADERS += $$PWD/timelineSlider.h
+SOURCES += $$PWD/timelineSlider.cpp
 
 RESOURCES += \
+    $$PWD/resources/designer.qrc \
+    $$PWD/resources/home.qrc \
     $$PWD/resources/titleBar.qrc \
     $$PWD/resources/playbackControls.qrc
 

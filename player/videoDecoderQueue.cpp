@@ -14,9 +14,9 @@ void checkDecode(int result) {
 videoDecoderQueue::videoDecoderQueue(AVFormatContext &input, AVCodecContext &codec, int streamIndex,
     std::mutex &mutex, std::condition_variable &wake, const std::atomic<bool> &stopped,
     const std::atomic<qint64> &pendingSeek, const std::atomic<uint64_t> &generation,
-    std::function<void(AVFrame &)> prepare)
+    std::function<void(AVFrame &)> prepare, std::function<void(const AVPacket &)> dispatch)
     : mInput(input), mCodec(codec), mStreamIndex(streamIndex), mMutex(mutex), mWake(wake),
-      mStopped(stopped), mPendingSeek(pendingSeek), mGeneration(generation), mPrepare(std::move(prepare)) {
+      mStopped(stopped), mPendingSeek(pendingSeek), mGeneration(generation), mPrepare(std::move(prepare)), mDispatch(std::move(dispatch)) {
     mBuffers.packet = av_packet_alloc();
     mBuffers.frame = av_frame_alloc();
     if (!mBuffers.packet || !mBuffers.frame) throw std::bad_alloc();
@@ -154,6 +154,7 @@ void videoDecoderQueue::decode() {
             checkDecode(result);
             receiveDecoded();
         }
+        if (mDispatch && mBuffers.packet->stream_index != mStreamIndex) mDispatch(*mBuffers.packet);
         av_packet_unref(mBuffers.packet);
     }
 }

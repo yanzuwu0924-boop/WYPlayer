@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>playbackPageWidget</class>
+ <widget class="QWidget" name="playbackPageWidget">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1068</width>
+    <height>628</height>
+   </rect>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">/* Designer 预览。运行时使用各提升控件的主题。 */
+.QWidget#videoSurface { background: #191919; }
+.QWidget#videoInfo {
+    min-width: 233px; min-height: 142px;
+    background: transparent url(:/designer/videoInfo.png) no-repeat left top;
+}
+.QWidget#subtitleLayer {
+    border-bottom: 90px solid transparent;
+    background: transparent url(:/designer/subtitleLayer.png) no-repeat center bottom;
+    background-origin: padding;
+}
+.QWidget#controls {
+    min-height: 90px; max-height: 90px;
+    border-width: 0 300px 0 300px;
+    border-image: url(:/designer/controls.png) 0 300 0 300 stretch stretch;
+}</string>
+  </property>
+  <layout class="QGridLayout" name="videoLayout">
+   <property name="leftMargin">
+    <number>0</number>
+   </property>
+   <property name="topMargin">
+    <number>0</number>
+   </property>
+   <property name="rightMargin">
+    <number>0</number>
+   </property>
+   <property name="bottomMargin">
+    <number>0</number>
+   </property>
+   <property name="spacing">
+    <number>0</number>
+   </property>
+   <item row="0" column="0">
+    <layout class="QGridLayout" name="pictureLayout">
+     <property name="leftMargin">
+      <number>0</number>
+     </property>
+     <property name="topMargin">
+      <number>0</number>
+     </property>
+     <property name="rightMargin">
+      <number>0</number>
+     </property>
+     <property name="bottomMargin">
+      <number>0</number>
+     </property>
+     <item row="0" column="0">
+      <layout class="QGridLayout" name="pictureStack">
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <property name="spacing">
+        <number>0</number>
+       </property>
+       <item row="0" column="0">
+        <widget class="videoSurfaceWidget" name="videoSurface">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Ignored" vsizetype="Ignored">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="contextMenuPolicy">
+          <enum>Qt::ContextMenuPolicy::CustomContextMenu</enum>
+         </property>
+        </widget>
+       </item>
+       <item row="0" column="0">
+        <layout class="QVBoxLayout" name="subtitlePlacement" stretch="2,1">
+         <property name="spacing">
+          <number>0</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>18</number>
+         </property>
+         <item>
+          <spacer name="aboveSubtitle">
+           <property name="orientation">
+            <enum>Qt::Orientation::Vertical</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>0</width>
+             <height>0</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+         <item>
+          <widget class="subtitleWidget" name="subtitleLayer"/>
+         </item>
+        </layout>
+       </item>
+      </layout>
+     </item>
+    </layout>
+   </item>
+   <item row="0" column="0">
+    <layout class="QVBoxLayout" name="infoOverlayLayout">
+     <property name="leftMargin">
+      <number>16</number>
+     </property>
+     <property name="topMargin">
+      <number>16</number>
+     </property>
+     <property name="rightMargin">
+      <number>0</number>
+     </property>
+     <property name="bottomMargin">
+      <number>0</number>
+     </property>
+     <item alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop">
+      <widget class="playbackInfoWidget" name="videoInfo"/>
+     </item>
+    </layout>
+   </item>
+   <item row="0" column="0">
+    <layout class="QVBoxLayout" name="controlsPlacement">
+     <property name="spacing"><number>0</number></property>
+     <property name="leftMargin"><number>0</number></property>
+     <property name="topMargin"><number>0</number></property>
+     <property name="rightMargin"><number>0</number></property>
+     <property name="bottomMargin"><number>0</number></property>
+     <item>
+      <spacer name="aboveControls">
+       <property name="orientation"><enum>Qt::Orientation::Vertical</enum></property>
+       <property name="sizeHint" stdset="0"><size><width>0</width><height>0</height></size></property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="playbackControlsWidget" name="controls"/>
+     </item>
+    </layout>
+   </item>
+  </layout>
+  <widget class="QLabel" name="timelinePreview">
+   <property name="visible"><bool>false</bool></property>
+   <property name="textFormat"><enum>Qt::PlainText</enum></property>
+   <property name="alignment"><set>Qt::AlignCenter</set></property>
+  </widget>
+  <action name="actionFullSpeed">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>全速播放</string>
+   </property>
+  </action>
+  <action name="actionShowPlaybackInfo">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>显示视频调试信息</string>
+   </property>
+  </action>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>videoSurfaceWidget</class>
+   <extends>QWidget</extends>
+   <header>videoSurfaceWidget.h</header>
+  </customwidget>
+  <customwidget>
+   <class>playbackInfoWidget</class>
+   <extends>QWidget</extends>
+   <header>playbackInfoWidget.h</header>
+  </customwidget>
+  <customwidget>
+   <class>subtitleWidget</class>
+   <extends>QWidget</extends>
+   <header>subtitleWidget.h</header>
+  </customwidget>
+  <customwidget>
+   <class>playbackControlsWidget</class>
+   <extends>QWidget</extends>
+   <header>playbackControlsWidget.h</header>
+  </customwidget>
+ </customwidgets>
+ <resources>
+  <include location="../resources/designer.qrc"/>
+ </resources>
+ <connections/>
+</ui>

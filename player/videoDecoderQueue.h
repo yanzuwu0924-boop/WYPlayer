@@ -10,16 +10,17 @@
 #include <mutex>
 #include <thread>
 
-/// 在独立生产线程解码视频，用最多三帧的引用队列向播放线程交付硬件帧。
+/// 在独立生产线程解码视频，用最多三帧的引用队列交付软件帧或硬件帧。
 class videoDecoderQueue final {
 public:
-    /// 待消费硬件帧的最大数量，额外的在途渲染引用由各渲染器保管。
+    /// 待消费帧的最大数量，解码器内部参考帧和在途渲染引用另行管理。
     static constexpr int maxQueuedFrames = 3;
     /// 接管已打开解码器的后续调用，使用会话控制信号唤醒队列等待。
     videoDecoderQueue(AVFormatContext &input, AVCodecContext &codec, int streamIndex,
                       std::mutex &mutex, std::condition_variable &wake,
                       const std::atomic<bool> &stopped, const std::atomic<qint64> &pendingSeek,
-                      const std::atomic<uint64_t> &generation, std::function<void(AVFrame &)> prepare);
+                      const std::atomic<uint64_t> &generation, std::function<void(AVFrame &)> prepare,
+                      std::function<void(const AVPacket &)> dispatch = {});
     /// 取消生产、唤醒队列并等待线程退出，释放队列中的帧引用。
     ~videoDecoderQueue();
     /// 将下一帧的引用转入空目标，返回 EAGAIN、EOF 或解码异常。
@@ -48,6 +49,7 @@ private:
     const std::atomic<qint64> &mPendingSeek;
     const std::atomic<uint64_t> &mGeneration;
     std::function<void(AVFrame &)> mPrepare;
+    std::function<void(const AVPacket &)> mDispatch;
     mediaResources mBuffers;
     std::deque<std::pair<std::shared_ptr<AVFrame>, uint64_t>> mFrames;
     std::exception_ptr mError;

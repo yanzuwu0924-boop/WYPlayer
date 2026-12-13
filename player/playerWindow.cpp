@@ -1,14 +1,72 @@
 #include "playerWindow.h"
+#include "playbackPage.h"
+#include "windowFrame.h"
+#include "playbackSettings.h"
 #include "playback.h"
 #include "library.h"
 #include "timelineSlider.h"
 #include "videoScreen.h"
 #include "debugOverlay.h"
+#include "subtitleChannel.h"
+#include "subtitleOverlay.h"
 #include <QtWidgets>
 
 static QString timeText(qint64 ms) {
     const qint64 s = ms / 1000;
     return QStringLiteral("%1:%2:%3").arg(s / 3600).arg(s / 60 % 60, 2, 10, QChar('0')).arg(s % 60, 2, 10, QChar('0'));
+}
+
+void playerWindow::updateSubtitleOverlay() {
+    if (mSubtitleOverlay) mSubtitleOverlay->synchronize(mScreen->videoRect(),
+        mSession && mSession->presentedFrames()>0 && isVisible() && !isMinimized() && mScreen->isVisible());
+}
+
+void playerWindow::selectSubtitle(int streamIndex) {
+    if (!mSubtitleChannel) return;
+    mSubtitleChannel->select(streamIndex);
+    const int selected=mSubtitleChannel->selected();
+    { QSignalBlocker blocker(mSubtitleChoice); mSubtitleChoice->setCurrentIndex(mSubtitleChoice->findData(selected)); }
+    for (auto *action:mSubtitleButton->menu()->actions()) action->setChecked(action->data().toInt()==selected);
+    mSettings.setValue(mSubtitleKey+"/stream",selected);
+    mSettings.setValue(mSubtitleKey+"/fileSize",mMediaSize);
+    mSettings.setValue(mSubtitleKey+"/modifiedMs",mMediaModified);
+}
+
+void playerWindow::setupSubtitleTracks() {
+    if (!mSubtitleChannel) return;
+    const auto source=mSubtitleChannel->source();
+    if (!source) return;
+    QSignalBlocker blocker(mSubtitleChoice);
+    mSubtitleChoice->clear(); mSubtitleButton->menu()->clear();
+    const auto add=[&](const QString &label,int index,bool enabled) {
+        mSubtitleChoice->addItem(label,index);
+        auto *model=qobject_cast<QStandardItemModel *>(mSubtitleChoice->model());
+        if (model) model->item(mSubtitleChoice->count()-1)->setEnabled(enabled);
+        auto *action=mSubtitleButton->menu()->addAction(label);
+        action->setData(index); action->setEnabled(enabled); action->setCheckable(true);
+        action->setChecked(index==mSubtitleChannel->selected());
+        connect(action,&QAction::triggered,this,[this,index]{selectSubtitle(index);});
+    };
+    add(tr("关闭字幕"),-1,true);
+    bool supported=false;
+    for (const auto &track:source->tracks) { add(track.label,track.index,track.supported); supported|=track.supported; }
+    mSubtitleChoice->setCurrentIndex(mSubtitleChoice->findData(mSubtitleChannel->selected()));
+    mSubtitleChoice->setEnabled(!source->tracks.isEmpty());
+    mSubtitleButton->setEnabled(!source->tracks.isEmpty());
+    mSubtitleButton->setToolTip(source->tracks.isEmpty()?tr("此文件没有内封字幕"):tr("选择内封字幕；位图字幕暂不支持"));
+    if (supported) {
+        try {
+            mSubtitleOverlay=new subtitleOverlay(this,mSubtitleChannel);
+            const QPointer<subtitleOverlay> layer=mSubtitleOverlay;
+            connect(mSubtitleOverlay,&subtitleOverlay::unavailable,this,[this,layer](const QString &reason){
+                if (!layer || layer!=mSubtitleOverlay || !mSession) return;
+                selectSubtitle(-1); mSubtitleTimer.stop(); layer->synchronize({},false);
+                mSubtitleChoice->setEnabled(false); mSubtitleButton->setEnabled(false);
+                mSubtitleButton->setToolTip(reason); showNotice(reason);
+            });
+            mSubtitleTimer.start(); updateSubtitleOverlay();
+        } catch (const std::exception &error) { selectSubtitle(-1); showNotice(QString::fromUtf8(error.what())); }
+    }
 }
 
 void playerWindow::requestFile(const QString &path) {
@@ -27,6 +85,48 @@ void playerWindow::requestFile(const QString &path) {
         return;
     }
     start(file.absoluteFilePath());
+}
+
+void playerWindow::restorePreferences() {
+    const int savedBackend = mSettings.value("playback/decoderBackend", int(decoderBackend::d3d11)).toInt();
+    const int index = mDecoder->findData(savedBackend);
+    mDecoder->setCurrentIndex(index >= 0 ? index : 0);
+    const double rate = mSettings.value("playback/rate", 1.0).toDouble();
+    for (auto *action : mSpeed->menu()->actions())
+        if (qFuzzyCompare(action->data().toDouble(), rate)) { action->trigger(); break; }
+    mVolume->setValue(qBound(0, mSettings.value("playback/volume", 100).toInt(), 100));
+    const bool fill = mSettings.value("playback/fillVideoArea", false).toBool();
+    for (auto *action : mAspectMode->menu()->actions())
+        if (action->data().toBool() == fill) { action->trigger(); break; }
+    mFullSpeed->setChecked(mSettings.value("playback/fullSpeed", false).toBool());
+}
+
+qint64 playerWindow::loadPlaybackPosition(const QString &file) {
+    const QFileInfo info(file);
+    QString path = info.canonicalFilePath();
+    if (path.isEmpty()) path = info.absoluteFilePath();
+    path = QDir::cleanPath(QDir::fromNativeSeparators(path)).toCaseFolded();
+    mPositionKey = "playbackPositions/" + QString::fromLatin1(QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha256).toHex());
+    mMediaSize = info.size(); mMediaModified = info.lastModified().toMSecsSinceEpoch();
+    if (mSettings.value(mPositionKey + "/fileSize", -1).toLongLong() != mMediaSize ||
+        mSettings.value(mPositionKey + "/modifiedMs", -1).toLongLong() != mMediaModified) {
+        mSettings.remove(mPositionKey);
+        return 0;
+    }
+    return qMax<qint64>(0, mSettings.value(mPositionKey + "/positionMs", 0).toLongLong());
+}
+
+void playerWindow::savePlaybackPosition() {
+    if (!mSession || !mSeekable || mPositionKey.isEmpty() || mSession->presentedFrames() == 0) return;
+    if (mSession->reachedEnd() || (mDuration > 0 && mSession->positionMs() >= mDuration)) {
+        mSettings.remove(mPositionKey);
+    } else {
+        mSettings.setValue(mPositionKey + "/positionMs", mSession->positionMs());
+        mSettings.setValue(mPositionKey + "/fileSize", mMediaSize);
+        mSettings.setValue(mPositionKey + "/modifiedMs", mMediaModified);
+        mSettings.setValue(mPositionKey + "/path", mCurrentFile);
+    }
+    mSettings.sync();
 }
 
 void playerWindow::showNotice(const QString &message) {
@@ -59,36 +159,29 @@ void playerWindow::updateDebugOverlay() {
     }
 }
 
-void playerWindow::positionFullscreenPanel() {
-    const int barHeight = mPanel->sizeHint().height();
-    mPanel->setGeometry(0, height() - barHeight, width(), barHeight);
-}
-
 void playerWindow::revealFullscreenControls() {
     mScreen->hidePointer(false);
-    positionFullscreenPanel();
-    if (!mPanel->isVisible()) mPanel->show();
-    mPanel->raise();
-    // A native video child can be restacked independently of Qt's widget order.
-    const HWND panel = reinterpret_cast<HWND>(mPanel->winId());
-    if (GetWindow(panel, GW_HWNDPREV))
-        SetWindowPos(panel, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    mPlaybackPage->revealControls();
     mPointerIdle.restart();
 }
 
 bool playerWindow::pointerOverPlayback() const {
-    POINT point;
-    if (!GetCursorPos(&point)) return false;
-    const HWND hit = WindowFromPoint(point);
-    const HWND player = reinterpret_cast<HWND>(winId());
-    return hit == player || IsChild(player, hit);
+    const QPoint position=QCursor::pos();
+    if (auto *widget=QApplication::widgetAt(position))
+        return widget==this || isAncestorOf(widget);
+    auto *hit=QGuiApplication::topLevelAt(position);
+    while(hit) {
+        if(hit==windowHandle()) return true;
+        hit=hit->parent()?hit->parent():hit->transientParent();
+    }
+    return false;
 }
 
 void playerWindow::updateFullscreenControls() {
     const QPoint pointer = QCursor::pos();
     const bool inside = pointerOverPlayback();
     const bool dragging = mTimeline->isSliderDown() || mVolume->isSliderDown();
-    const bool menuOpen = mSpeed->menu()->isVisible() || mAspectMode->menu()->isVisible();
+    const bool menuOpen = mPause->isChecked() || mSettingsDialog->isVisible() || mSpeed->menu()->isVisible() || mAspectMode->menu()->isVisible() || mSubtitleButton->menu()->isVisible();
     if (dragging || menuOpen || (inside && (!mPointerInside || pointer != mLastPointer))) {
         revealFullscreenControls();
     } else if (!inside || mPointerIdle.elapsed() >= 1000) {
@@ -172,18 +265,17 @@ void playerWindow::toggleFullscreen() {
         mCursorTimer.stop();
         mScreen->hidePointer(false);
         if (mWasMaximized) showMaximized(); else showNormal();
-        mScreen->setFullscreenVideo(false);
-        mPlayerLayout->addWidget(mPanel, 1, 0);
+        mPlaybackPage->setFullscreen(false);
         mPanel->show();
         mFullscreen->setText(tr("全屏"));
         mFullscreenSettings->hide();
         mLibrary->videoView(false);
     } else {
         mWasMaximized = isMaximized();
-        mPlayerLayout->removeWidget(mPanel);
-        // Keep the transport HWND in the same native window hierarchy as the video.
+
+        // 控制栏始终属于播放页面，仅通过 Qt 布局切换显示位置。
         mPanel->hide();
-        mScreen->setFullscreenVideo(true);
+        mPlaybackPage->setFullscreen(true);
         showFullScreen();
         mLibrary->videoView(true);
         mFullscreen->setText(tr("退出全屏"));
@@ -235,16 +327,27 @@ bool playerWindow::eventFilter(QObject *obj, QEvent *event) {
 void playerWindow::start(const QString &file) {
     mCurrentFile = file;
     mSettings.setValue("video/lastPath", file);
+    mSettings.setValue("video/inputPath", file);
     mPath->setText(file);
     mStatus->hide();
     if (!isFullScreen()) mPanel->show();
     mLibrary->selectFile(file, isFullScreen());
     mDuration = 0;
+    mSeekable = false;
+    const qint64 startPosition = loadPlaybackPosition(file);
+    mSubtitleKey="subtitleSelections/"+mPositionKey.mid(QString("playbackPositions/").size());
+    mSubtitleChannel=std::make_shared<subtitleChannel>();
+    if (mSettings.value(mSubtitleKey+"/fileSize",-1).toLongLong()==mMediaSize &&
+        mSettings.value(mSubtitleKey+"/modifiedMs",-1).toLongLong()==mMediaModified)
+        mSubtitleChannel->select(mSettings.value(mSubtitleKey+"/stream",-2).toInt());
     updatePosition(0);
     auto backend = static_cast<decoderBackend>(mDecoder->currentData().toInt());
     auto *surface = mScreen->open(backend == decoderBackend::cuda);
     surface->installEventFilter(this);
-    mSession = new playbackSession(file, backend, surface, mFullSpeed->isChecked());
+    mSession = new playbackSession(file, backend, surface, mFullSpeed->isChecked(), startPosition);
+    mSession->setSubtitleChannel(mSubtitleChannel);
+    connect(mSession,&playbackSession::subtitlesReady,this,&playerWindow::setupSubtitleTracks);
+    connect(mSession,&playbackSession::subtitlesUnavailable,this,&playerWindow::showNotice);
     mSession->setVolume(mVolume->value());
     mSession->setPlaybackRate(mPlaybackRate);
     connect(mSession, &playbackSession::audioUnavailable, this, [this](const QString &reason) {
@@ -255,6 +358,7 @@ void playerWindow::start(const QString &file) {
     });
     connect(mSession, &playbackSession::timelineReady, this, [this](qint64 duration, bool seekable) {
         mDuration = duration;
+        mSeekable = seekable;
         mTimeline->setEnabled(seekable);
         if (duration > 0) {
             mTimeline->setSingleStep(qMax(1, qRound(1000.0 / duration * mTimeline->maximum())));
@@ -281,6 +385,13 @@ void playerWindow::start(const QString &file) {
         mResolution->setText(tr("—"));
         mColor->setText(tr("—"));
         mSession->wait();
+        mSubtitleTimer.stop();
+        delete mSubtitleOverlay; mSubtitleOverlay=nullptr;
+        mSubtitleChannel.reset();
+        { QSignalBlocker blocker(mSubtitleChoice); mSubtitleChoice->clear(); mSubtitleChoice->addItem(tr("无内封字幕"),-1); }
+        mSubtitleChoice->setEnabled(false); mSubtitleButton->setEnabled(false); mSubtitleButton->menu()->clear();
+        mPositionSaveTimer.stop();
+        savePlaybackPosition();
         mTimeline->setEnabled(false);
         {
             QSignalBlocker block(mTimeline);
@@ -309,11 +420,15 @@ void playerWindow::start(const QString &file) {
     mPreviousFrames = mPreviousBytes = 0;
     mFpsClock.start();
     mFpsTimer.start();
+    mPositionSaveTimer.start();
     updateDebugOverlay();
     mSession->start();
 }
 
 void playerWindow::closeEvent(QCloseEvent *event) {
+    mSettings.setValue("video/inputPath", mPath->text().trimmed());
+    savePlaybackPosition();
+    mSettings.sync();
     if (mSession) {
         mClosing = true;
         mSession->stop();
@@ -322,108 +437,71 @@ void playerWindow::closeEvent(QCloseEvent *event) {
 }
 
 void playerWindow::setupSettings() {
-    mSettingsDialog->setWindowTitle(tr("播放设置"));
-    mSettingsDialog->setObjectName("playbackSettings");
-    mSettingsDialog->resize(510, 370);
-    auto *layout = new QVBoxLayout(mSettingsDialog);
-    layout->setContentsMargins(20, 16, 20, 16);
-    layout->setSpacing(14);
-
-    auto *playback = new QGroupBox(tr("播放选项"));
-    auto *options = new QFormLayout(playback);
-    auto *files = new QHBoxLayout;
-    mPath->setPlaceholderText(tr("输入本地视频路径"));
-    mPath->setText(mSettings.value("video/lastPath").toString());
-    files->addWidget(mPath, 1);
-    mPlay->setAutoDefault(false);
-    files->addWidget(mPlay);
-    options->addRow(tr("视频路径"), files);
-    options->addRow(tr("硬件解码"), mDecoder);
-    options->addRow(tr("渲染方式"), mRenderer);
-    mFullSpeed->setToolTip(tr("全速播放时关闭声音，取消勾选恢复原速和音频。"));
-    options->addRow(QString(), mFullSpeed);
-    mShowDebug->setObjectName("showPlaybackDebug");
-    mShowDebug->setToolTip(tr("在视频左上角显示解码、渲染、分辨率、位深色彩、实时帧率和文件读取速度。"));
-    mShowDebug->setChecked(mSettings.value("ui/showPlaybackDebug", false).toBool());
-    connect(mShowDebug, &QCheckBox::toggled, this, [this](bool enabled) {
-        mSettings.setValue("ui/showPlaybackDebug", enabled);
-        updateDebugOverlay();
-    });
-    options->addRow(QString(), mShowDebug);
-    layout->addWidget(playback);
-
-    auto *stats = new QGroupBox(tr("当前视频"));
-    auto *rows = new QFormLayout(stats);
-    mResolution->setText(tr("—"));
-    mColor->setText(tr("—"));
-    mFps->setToolTip(tr("每秒完成渲染提交的帧数"));
-    rows->addRow(tr("分辨率"), mResolution);
-    rows->addRow(tr("位深与色彩"), mColor);
-    rows->addRow(tr("实时帧率"), mFps);
-    mReadSpeed->setToolTip(tr("音频和视频从文件读取的总字节数，包含系统缓存命中的读取。"));
-    rows->addRow(tr("文件读取速度"), mReadSpeed);
-    layout->addWidget(stats);
-    layout->addStretch();
-    auto *buttons = new QDialogButtonBox;
-    auto *closeButton = buttons->addButton(tr("关闭"), QDialogButtonBox::RejectRole);
-    closeButton->setAutoDefault(false);
-    connect(buttons, &QDialogButtonBox::rejected, mSettingsDialog, &QDialog::reject);
-    layout->addWidget(buttons);
+    connect(mPath,&QLineEdit::editingFinished,this,[this]{mSettings.setValue("video/inputPath",mPath->text().trimmed());});
+    connect(mShowDebug,&QCheckBox::toggled,this,[this](bool enabled){mSettings.setValue("ui/showPlaybackDebug",enabled);updateDebugOverlay();});
+    connect(mSubtitleChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int index){if(index>=0)selectSubtitle(mSubtitleChoice->itemData(index).toInt());});
 }
 
 playerWindow::playerWindow()
-    : mScreen(new videoScreen),
-      mPath(new QLineEdit),
-      mDecoder(new QComboBox),
-      mRenderer(new QComboBox),
-      mFullSpeed(new QCheckBox(tr("全速播放"))),
-      mShowDebug(new QCheckBox(tr("显示播放调试信息"))),
+    : mPlaybackPage(new playbackPage),
+      mSettingsView(new playbackSettings(mSettings,this)),
+      mScreen(mPlaybackPage->screen()),
+      mPath(mSettingsView->path()),
+      mDecoder(mSettingsView->decoder()),
+      mRenderer(mSettingsView->renderer()),
+      mFullSpeed(mSettingsView->fullSpeed()),
+      mShowDebug(mSettingsView->showDebug()),
       mDebugOverlay(new debugOverlay(this)),
-      mSpeed(new QPushButton("1.0x")),
-      mFps(new QLabel(tr("— FPS"))),
-      mReadSpeed(new QLabel(tr("—"))),
-      mResolution(new QLabel),
-      mColor(new QLabel),
-      mTimeline(new timelineSlider),
-      mTime(new QLabel),
-      mPlay(new QPushButton(tr("播放"))),
-      mStop(new QPushButton(tr("停止"))),
-      mPause(new QPushButton(tr("暂停"))),
-      mFullscreen(new QPushButton(tr("全屏"))),
-      mFullscreenSettings(new QPushButton(tr("设置"))),
-      mAspectMode(new QPushButton(tr("保持宽高比"))),
-      mVolume(new QSlider(Qt::Horizontal)),
-      mPanel(new QWidget),
-      mTransport(new QWidget),
-      mStatus(new QLabel(tr("请选择视频文件"))),
-      mSettingsDialog(new QDialog(this)) {
+      mSpeed(mPlaybackPage->widgets().speed),
+      mFps(mSettingsView->frameRate()),
+      mReadSpeed(mSettingsView->readSpeed()),
+      mResolution(mSettingsView->resolution()),
+      mColor(mSettingsView->color()),
+      mTimeline(mPlaybackPage->widgets().timeline),
+      mTime(mPlaybackPage->widgets().time),
+      mPlay(mSettingsView->openButton()),
+      mStop(mPlaybackPage->widgets().stop),
+      mPause(mPlaybackPage->widgets().pause),
+      mFullscreen(mPlaybackPage->widgets().fullscreen),
+      mFullscreenSettings(mPlaybackPage->widgets().settings),
+      mAspectMode(mPlaybackPage->widgets().aspect),
+      mVolume(mPlaybackPage->widgets().volume),
+      mPanel(mPlaybackPage->widgets().panel),
+      mTransport(mPlaybackPage->widgets().transport),
+      mStatus(mPlaybackPage->widgets().status),
+      mSettingsDialog(mSettingsView) {
+    mSubtitleChoice=mSettingsView->subtitleChoice();
+    mSubtitleButton=mPlaybackPage->widgets().subtitles;
     setWindowTitle("WYPlayer");
     setAcceptDrops(true);
     installEventFilter(this);
     mPath->setAcceptDrops(false);
-    mPlayerLayout = new QGridLayout(this);
+    mPath->setObjectName("videoPath");
+    mDecoder->setObjectName("decoderBackend");
+    mRenderer->setObjectName("videoRenderer");
+    mFullSpeed->setObjectName("fullSpeedPlayback");
+    mSpeed->setObjectName("playbackRate");
+    mVolume->setObjectName("playbackVolume");
+    mTimeline->setObjectName("playbackTimeline");
+    mTime->setObjectName("playbackTime");
+    mAspectMode->setObjectName("videoAspect");
+    mPositionSaveTimer.setInterval(5000);
+    connect(&mPositionSaveTimer, &QTimer::timeout, this, &playerWindow::savePlaybackPosition);
+    mPlayerLayout = new QVBoxLayout(this);
     updateResizeMargins();
     mPlayerLayout->setSpacing(0);
-    mPlayerLayout->setRowStretch(0, 1);
-    mLibrary = new mediaLibrary(mScreen, mSettings);
-    mPlayerLayout->addWidget(mLibrary, 0, 0);
+    mLibrary = new mediaLibrary(mPlaybackPage, mSettings);
+    mPlayerLayout->addWidget(mLibrary, 1);
     setupSettings();
-    mPanel->setObjectName("dock");
-    mPlayerLayout->addWidget(mPanel, 1, 0);
-    mPanel->setAttribute(Qt::WA_NativeWindow);
-    auto *panelLayout = new QVBoxLayout(mPanel);
-    panelLayout->setContentsMargins(18,8,18,6);
+    mSubtitleTimer.setInterval(40);
+    connect(&mSubtitleTimer,&QTimer::timeout,this,&playerWindow::updateSubtitleOverlay);
     mScreen->setMouseTracking(true);
     mScreen->installEventFilter(this);
     // Both the native video window and Qt controls share the desktop cursor.
     mCursorTimer.setInterval(80);
     connect(&mCursorTimer, &QTimer::timeout, this, &playerWindow::updateFullscreenControls);
-    auto *progress = new QHBoxLayout(mTransport);
-    progress->setContentsMargins(0, 0, 0, 0);
+
     mPause->setObjectName("transport");
-    progress->addWidget(mPause);
-    progress->addWidget(mTimeline, 1);
-    progress->addWidget(mTime);
     mSpeed->setToolTip(tr("播放速度"));
     mSpeed->setAccessibleName(tr("播放速度"));
     auto *speeds = new QMenu(mSpeed);
@@ -432,19 +510,18 @@ playerWindow::playerWindow()
         QString text = QString::number(rate, 'f', rate == 0.75 || rate == 1.25 ? 2 : 1) + "x";
         auto *choice = speeds->addAction(text);
         choices->addAction(choice);
+        choice->setData(rate);
         choice->setCheckable(true);
         choice->setChecked(rate == mPlaybackRate);
         connect(choice, &QAction::triggered, this, [this, rate, text] {
             mPlaybackRate = rate;
+            mSettings.setValue("playback/rate", rate);
             mSpeed->setText(text);
             if (mSession) mSession->setPlaybackRate(rate);
             updateDebugOverlay();
         });
     }
     mSpeed->setMenu(speeds);
-    progress->addWidget(mSpeed);
-    progress->addWidget(new QLabel(tr("音量")));progress->addWidget(mVolume);
-    progress->addWidget(mStop);
     mAspectMode->setToolTip(tr("保持视频原始比例，或拉伸画面以铺满播放区域"));
     mAspectMode->setAccessibleName(tr("画面比例"));
     auto *aspectMenu = new QMenu(mAspectMode);
@@ -456,18 +533,17 @@ playerWindow::playerWindow()
         action->setCheckable(true);
     }
     keepAspect->setChecked(true);
+    keepAspect->setData(false);
+    fillScreen->setData(true);
     connect(aspectChoices, &QActionGroup::triggered, this, [this, fillScreen](QAction *action) {
         mScreen->setFillVideoArea(action == fillScreen);
+        mSettings.setValue("playback/fillVideoArea", action == fillScreen);
         mAspectMode->setText(action->text());
         if (isFullScreen()) revealFullscreenControls();
     });
     mAspectMode->setMenu(aspectMenu);
-    progress->addWidget(mAspectMode);
-    progress->addWidget(mFullscreenSettings);
     mFullscreenSettings->hide();
     connect(mFullscreenSettings, &QPushButton::clicked, this, &playerWindow::openSettings);
-    progress->addWidget(mFullscreen);
-    panelLayout->addWidget(mTransport);
     mPause->setCheckable(true);
     mPause->setToolTip(tr("暂停 / 继续（空格）"));
     connect(mPause, &QPushButton::toggled, this, [this](bool checked) {
@@ -496,11 +572,13 @@ playerWindow::playerWindow()
     mVolume->setRange(0,100);
     mVolume->setValue(100);
     mVolume->setMaximumWidth(90);
-    connect(mVolume, &QSlider::valueChanged, this, [this](int value){ if (mSession) mSession->setVolume(value); });
+    connect(mVolume, &QSlider::valueChanged, this, [this](int value){
+        mSettings.setValue("playback/volume", value);
+        if (mSession) mSession->setVolume(value);
+    });
     mStatus->setTextFormat(Qt::PlainText);
     mStatus->setObjectName("status");
     mStatus->hide();
-    panelLayout->addWidget(mStatus);
     mFpsTimer.setInterval(125);
     connect(&mFpsTimer, &QTimer::timeout, this, [this] {
         updatePosition(mSession->positionMs());
@@ -517,6 +595,7 @@ playerWindow::playerWindow()
         updateDebugOverlay();
     });
     connect(mFullSpeed, &QCheckBox::toggled, this, [this](bool enabled) {
+        mSettings.setValue("playback/fullSpeed", enabled);
         mSpeed->setDisabled(enabled);
         if (mSession) mSession->setFullSpeed(enabled);
         updateDebugOverlay();
@@ -525,9 +604,14 @@ playerWindow::playerWindow()
     mDecoder->addItem("DXVA2", int(decoderBackend::dxva2));
     mDecoder->addItem("CUDA", int(decoderBackend::cuda));
     mDecoder->addItem("D3D12VA", int(decoderBackend::d3d12));
+    mDecoder->addItem(tr("软件解码"), int(decoderBackend::software));
     mRenderer->addItems({"Direct3D 11", "Direct3D 9", "OpenGL", "Direct3D 12"});
+    mRenderer->addItem(tr("Direct3D 11 · 软件帧渲染"));
     connect(mDecoder, qOverload<int>(&QComboBox::currentIndexChanged), mRenderer, &QComboBox::setCurrentIndex);
     connect(mRenderer, qOverload<int>(&QComboBox::currentIndexChanged), mDecoder, &QComboBox::setCurrentIndex);
+    connect(mDecoder, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] {
+        mSettings.setValue("playback/decoderBackend", mDecoder->currentData());
+    });
     auto browseFiles = [this] {
         const QFileInfo current(mPath->text().trimmed());
         const QFileInfo last(mSettings.value("video/lastPath").toString());
@@ -551,6 +635,7 @@ playerWindow::playerWindow()
         mStop->setEnabled(false);
         showNotice(tr("正在停止…"));
     });
+    restorePreferences();
     controls(false);
     mPanel->hide();
     mLibrary->applyTheme();
@@ -559,7 +644,7 @@ playerWindow::playerWindow()
     QScreen *target = QGuiApplication::screenAt(QCursor::pos());
     if (!target) target = QGuiApplication::primaryScreen();
     setScreen(target);
-    mLibrary->installWindowFrame();
+    installPlayerWindowFrame(this,mLibrary->titleBar());
     ensurePolished();
     create();
     // Leave room for Windows' invisible resize borders and fractional DPI rounding.

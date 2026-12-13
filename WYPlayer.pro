@@ -1,4 +1,14 @@
 QT += widgets opengl
+HEADERS += player/playbackPage.h player/playbackSettings.h player/homePage.h player/windowFrame.h player/playerTheme.h
+SOURCES += player/playbackPage.cpp player/playbackSettings.cpp player/homePage.cpp player/windowFrame.cpp player/playerTheme.cpp
+HEADERS += player/subtitleChannel.h player/subtitleEngine.h player/subtitleOverlay.h
+SOURCES += player/subtitleChannel.cpp player/subtitleEngine.cpp player/subtitleOverlay.cpp
+ASS_DIR = $$PWD/third_party/libass
+!exists("$$ASS_DIR/include/ass/ass.h")|!exists("$$ASS_DIR/lib/ass.lib")|!exists("$$ASS_DIR/bin/libass-9.dll"): error("Missing bundled libass x64 development files")
+INCLUDEPATH += "$$ASS_DIR/include"
+LIBS += -L"$$ASS_DIR/lib" -lass -ldwmapi -lgdi32
+HEADERS += player/softwareD3d11Renderer.h
+SOURCES += player/softwareD3d11Renderer.cpp
 HEADERS += player/debugOverlay.h
 SOURCES += player/debugOverlay.cpp
 HEADERS += player/videoDecoderQueue.h player/audioPipeline.h
@@ -63,3 +73,8 @@ QWK_DEPLOY = $$QWK_DIR/bin/QWKCore$${QWK_SUFFIX}.dll $$QWK_DIR/bin/QWKWidgets$${
 for(file, QWK_DEPLOY) {
     QMAKE_POST_LINK += $$escape_expand(\\n\\t) for %F in ("$(DESTDIR_TARGET)") do copy /Y $$shell_quote($$shell_path($$file)) "%~dpF."
 }
+SUBTITLE_DLLS = $$files("$$PWD/third_party/libass/bin/*.dll")
+for(file, SUBTITLE_DLLS) {
+    QMAKE_POST_LINK += $$escape_expand(\\n\\t) for %F in (\"$(DESTDIR_TARGET)\") do copy /Y \"$$shell_path($$file)\" \"%~dpF.\"
+}
+QMAKE_POST_LINK += $$escape_expand(\\n\\t) for %F in (\"$(DESTDIR_TARGET)\") do xcopy /E /I /Y \"$$shell_path($$PWD/third_party/libass/licenses)\" \"%~dpFlicenses-subtitles\" >NUL

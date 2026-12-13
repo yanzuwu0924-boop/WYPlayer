@@ -1,36 +1,157 @@
 #include "demoWindow.h"
+#include "playbackSessionManager.h"
+#include "playbackSettingsDialog.h"
+#include "playbackWindow.h"
+#include "playerTheme.h"
 #include "ui_demoWindow.h"
+#include "videoFileSelection.h"
 
-demoWindow::demoWindow(QWidget *parent)
-    : QWidget(parent), mUi(std::make_unique<Ui::demoWindow>()) {
+#include <QDir>
+#include <QDropEvent>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <exception>
+
+namespace {
+constexpr qsizetype recentFilesLimit = 60;
+}
+
+demoWindow::demoWindow(playbackSessionManager &sessions, QWidget *parent)
+    : QWidget(parent), mSessions(sessions), mUi(new Ui::demoWindow),
+      mRecentFiles(mSettings.value("library/recent").toStringList().mid(0, recentFilesLimit)),
+      mLastFile(mSettings.value("video/lastPath").toString()) {
     mUi->setupUi(this);
     setAttribute(Qt::WA_StyledBackground);
+    setAcceptDrops(true);
     mUi->titleBar->attachToWindow(this);
+    mSettingsDialog.reset(new playbackSettingsDialog(mSettings, this));
 
-    connect(mUi->videoSurface, &videoSurfaceWidget::fullscreenRequested, this, &demoWindow::toggleFullscreen);
-    connect(mUi->controls, &playbackControlsWidget::fullscreenRequested, this, &demoWindow::toggleFullscreen);
-    connect(mUi->controls, &playbackControlsWidget::settingsToggled, mUi->settings, &QWidget::setVisible);
-    connect(mUi->settings, &previewSettingsWidget::playbackInfoToggled, mUi->videoInfo, &QWidget::setVisible);
-    connect(mUi->settings, &previewSettingsWidget::subtitleToggled, mUi->subtitleLayer, &QWidget::setVisible);
-    connect(mUi->settings, &previewSettingsWidget::subtitleBackdropChanged,
-            mUi->subtitleLayer, &subtitlePlaceholderWidget::setBackdropOpacity);
-    connect(mUi->actionFullscreen, &QAction::triggered, this, &demoWindow::toggleFullscreen);
-    connect(mUi->actionExitFullscreen, &QAction::triggered, this, [this] {
-        if (isFullScreen())
-            toggleFullscreen();
+    connect(mUi->home, &homePageWidget::browseRequested, this, &demoWindow::browseFiles);
+    connect(mUi->home, &homePageWidget::fileRequested, this, &demoWindow::openFile);
+    connect(mUi->home, &homePageWidget::settingsRequested, this, &demoWindow::showSettings);
+    connect(mUi->actionOpen, &QAction::triggered, this, &demoWindow::browseFiles);
+    connect(mUi->actionSettings, &QAction::triggered, this, &demoWindow::showSettings);
+    connect(&mSessions, &playbackSessionManager::backRequested, this, &demoWindow::showHome);
+    connect(&mSessions, &playbackSessionManager::fileRequested, this, &demoWindow::openFile);
+    connect(&mSessions, &playbackSessionManager::shutdownStarted, this, [this] {
+        if (mFileDialog)
+            mFileDialog->reject();
+        mSettingsDialog->close();
+        hide();
     });
+    applyPlayerTheme(this);
+    refreshRecentFiles();
 }
 
 demoWindow::~demoWindow() = default;
 
-void demoWindow::changeEvent(QEvent *event) {
-    QWidget::changeEvent(event);
-    if (event->type() == QEvent::WindowStateChange) {
-        mUi->titleBar->setVisible(!isFullScreen());
-        mUi->controls->setFullscreen(isFullScreen());
+bool demoWindow::openFile(const QString &path) {
+    if (path.isEmpty() || mSessions.isShuttingDown())
+        return false;
+    const QFileInfo file(path);
+
+    const auto absolutePath = QDir::cleanPath(file.absoluteFilePath());
+#ifdef Q_OS_WIN
+    constexpr auto pathComparison = Qt::CaseInsensitive;
+#else
+    constexpr auto pathComparison = Qt::CaseSensitive;
+#endif
+    auto *current = mSessions.activeWindow();
+    if (current && absolutePath.compare(current->filePath(), pathComparison) == 0) {
+        current->setNotice({});
+        return true;
     }
+
+    const QWidget *source = current ? static_cast<QWidget *>(current) : this;
+    const auto normalGeometry = source->normalGeometry().isValid() ? source->normalGeometry() : source->geometry();
+    const auto state = source->windowState() & (Qt::WindowMaximized | Qt::WindowFullScreen);
+    playbackWindow *player = nullptr;
+    try {
+        player = mSessions.open(absolutePath);
+    } catch (const std::exception &error) {
+        showNotice(tr("无法打开视频：%1").arg(QString::fromUtf8(error.what())));
+        return false;
+    }
+
+    if (!player)
+        return false;
+
+    connect(player, &playbackWindow::playbackEnded, this, [this, player](const QString &message) {
+        if (mSessions.activeWindow() != player) return;
+        showHome();
+        showNotice(message);
+    });
+    connect(player, &playbackWindow::playbackStarted, this, [this, player, absolutePath] {
+        if (mSessions.activeWindow() != player) return;
+        mLastFile = absolutePath;
+        mRecentFiles.removeIf([&](const QString &recent) { return recent.compare(absolutePath, pathComparison) == 0; });
+        mRecentFiles.prepend(absolutePath);
+        mRecentFiles = mRecentFiles.mid(0, recentFilesLimit);
+        mSettings.setValue("video/lastPath", absolutePath);
+        mSettings.setValue("library/recent", mRecentFiles);
+        refreshRecentFiles();
+    });
+
+    if (mFileDialog && mFileDialog->isVisible())
+        mFileDialog->reject();
+    mSettingsDialog->close();
+    mUi->home->setNotice({});
+    player->setGeometry(normalGeometry);
+    player->setWindowState(state);
+    player->show();
+    player->activateWindow();
+    hide();
+    return true;
 }
 
-void demoWindow::toggleFullscreen() {
-    setWindowState(windowState() ^ Qt::WindowFullScreen);
+void demoWindow::browseFiles() {
+    if (mSessions.isShuttingDown() || mFileDialog)
+        return;
+    mFileDialog = videoFileSelection::createDialog(this, mLastFile);
+    connect(mFileDialog.data(), &QFileDialog::fileSelected, this, &demoWindow::openFile, Qt::QueuedConnection);
+    mFileDialog->open();
+}
+
+void demoWindow::showHome() {
+    mSessions.retireActive();
+    show();
+    raise();
+    activateWindow();
+}
+
+void demoWindow::showSettings() {
+    mSettingsDialog->show();
+    mSettingsDialog->raise();
+    mSettingsDialog->activateWindow();
+}
+
+void demoWindow::refreshRecentFiles() {
+    mUi->home->setRecentFiles(mRecentFiles);
+    mUi->home->setLastFile(mLastFile);
+}
+
+void demoWindow::showNotice(const QString &message) {
+    if (auto *player = mSessions.activeWindow())
+        player->setNotice(message);
+    else
+        mUi->home->setNotice(message);
+}
+
+void demoWindow::closeEvent(QCloseEvent *event) {
+    QWidget::closeEvent(event);
+    mSessions.shutdown();
+}
+
+void demoWindow::dragEnterEvent(QDragEnterEvent *event) {
+    if (videoFileSelection::droppedPath(*event).isEmpty())
+        return;
+    event->setDropAction(Qt::CopyAction);
+    event->accept();
+}
+
+void demoWindow::dropEvent(QDropEvent *event) {
+    if (openFile(videoFileSelection::droppedPath(*event))) {
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
+    }
 }

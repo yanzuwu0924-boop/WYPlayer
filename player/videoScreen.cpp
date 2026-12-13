@@ -24,6 +24,7 @@ void videoScreen::resizeEvent(QResizeEvent *) {
 }
 
 videoScreen::videoScreen() {
+    setObjectName("videoScreen");
     setStyleSheet("background: #101318;");
     setMinimumSize(320, 180);
 }
@@ -71,4 +72,8 @@ void videoScreen::hidePointer(bool hidden) {
 
 void videoScreen::clear() {
     delete mContainer; mContainer = nullptr;
+}
+
+QRect videoScreen::videoRect() const {
+    return mContainer ? QRect(mContainer->mapToGlobal(QPoint(0,0)),mContainer->size()) : QRect();
 }

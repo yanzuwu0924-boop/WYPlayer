@@ -1,5 +1,14 @@
 <RCC>
   <qresource prefix="/playback">
     <file alias="play.svg">icons/play.svg</file>
+    <file alias="pause.svg">icons/pause.svg</file>
+    <file alias="volume.svg">icons/volume.svg</file>
+    <file alias="mute.svg">icons/mute.svg</file>
+    <file alias="captions.svg">icons/captions.svg</file>
+    <file alias="audio-tracks.svg">icons/audio-tracks.svg</file>
+    <file alias="fit-video.svg">icons/fit-video.svg</file>
+    <file alias="fill-video.svg">icons/fill-video.svg</file>
+    <file alias="fullscreen.svg">icons/fullscreen.svg</file>
+    <file alias="exit-fullscreen.svg">icons/exit-fullscreen.svg</file>
   </qresource>
 </RCC>

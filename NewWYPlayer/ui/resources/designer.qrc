@@ -1,0 +1,9 @@
+<RCC>
+  <qresource prefix="/">
+    <file>designer/titleBar.png</file>
+    <file>designer/playback.png</file>
+    <file>designer/videoInfo.png</file>
+    <file>designer/subtitleLayer.png</file>
+    <file>designer/controls.png</file>
+  </qresource>
+</RCC>

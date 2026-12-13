@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
     const QString file = app.arguments().value(1, "thread-control.mkv");
     const int option = app.arguments().indexOf("--backend");
     const int backendIndex = option < 0 ? 3 : app.arguments().value(option + 1).toInt();
-    if (backendIndex < 0 || backendIndex > 3) return 2;
+    if (backendIndex < 0 || backendIndex > 4) return 2;
     const auto backend = static_cast<decoderBackend>(backendIndex);
     const bool useGl = backend == decoderBackend::cuda;
     printf("BACKEND %d\n", backendIndex);
